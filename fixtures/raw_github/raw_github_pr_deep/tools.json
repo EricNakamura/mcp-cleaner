@@ -1,0 +1,112 @@
+{
+  "tools": [
+    {
+      "name": "repos-list-pull-requests",
+      "description": "List pull requests",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "owner": {
+            "description": "owner parameter",
+            "x-parameter-location": "path",
+            "type": "string"
+          },
+          "repo": {
+            "description": "repo parameter",
+            "x-parameter-location": "path",
+            "type": "string"
+          },
+          "state": {
+            "description": "state parameter",
+            "x-parameter-location": "query",
+            "type": "string",
+            "enum": [
+              "open",
+              "closed",
+              "all"
+            ],
+            "default": "open"
+          },
+          "per_page": {
+            "description": "per_page parameter",
+            "x-parameter-location": "query",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 30
+          }
+        },
+        "required": [
+          "owner",
+          "repo"
+        ]
+      }
+    },
+    {
+      "name": "repos-get-pull-request",
+      "description": "Get a pull request",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "owner": {
+            "description": "owner parameter",
+            "x-parameter-location": "path",
+            "type": "string"
+          },
+          "repo": {
+            "description": "repo parameter",
+            "x-parameter-location": "path",
+            "type": "string"
+          },
+          "pull_number": {
+            "description": "pull_number parameter",
+            "x-parameter-location": "path",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "owner",
+          "repo",
+          "pull_number"
+        ]
+      }
+    },
+    {
+      "name": "repos-list-pull-request-files",
+      "description": "List pull request files",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "owner": {
+            "description": "owner parameter",
+            "x-parameter-location": "path",
+            "type": "string"
+          },
+          "repo": {
+            "description": "repo parameter",
+            "x-parameter-location": "path",
+            "type": "string"
+          },
+          "pull_number": {
+            "description": "pull_number parameter",
+            "x-parameter-location": "path",
+            "type": "integer"
+          },
+          "per_page": {
+            "description": "per_page parameter",
+            "x-parameter-location": "query",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 30
+          }
+        },
+        "required": [
+          "owner",
+          "repo",
+          "pull_number"
+        ]
+      }
+    }
+  ]
+}

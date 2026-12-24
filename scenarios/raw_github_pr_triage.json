@@ -1,0 +1,23 @@
+{
+  "scenario_id": "raw_github_pr_triage",
+  "server": "raw_github",
+  "steps": [
+    {
+      "id": "list_prs",
+      "tool": "repos-list-pull-requests",
+      "arguments": { "owner": "vercel", "repo": "next.js", "state": "open", "per_page": 3 },
+      "assert_paths_exist": ["$[*].number", "$[*].title", "$[*].user.login"]
+    },
+    {
+      "id": "files",
+      "for_each": { "from": "list_prs", "path": "$[*].number", "as": "pr" },
+      "tool": "repos-list-pull-request-files",
+      "arguments": {
+        "owner": "vercel",
+        "repo": "next.js",
+        "pull_number": "${pr}"
+      },
+      "assert_paths_exist": ["$[*].filename", "$[*].status"]
+    }
+  ]
+}

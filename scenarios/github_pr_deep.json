@@ -1,0 +1,36 @@
+{
+  "scenario_id": "github_pr_deep",
+  "server": "github",
+  "steps": [
+    {
+      "id": "seed",
+      "tool": "list_pull_requests",
+      "arguments": { "owner": "vercel", "repo": "next.js", "state": "open", "perPage": 1 },
+      "assert_paths_exist": ["$[*].number"]
+    },
+    {
+      "id": "detail",
+      "for_each": { "from": "seed", "path": "$[0].number", "as": "pr" },
+      "tool": "pull_request_read",
+      "arguments": {
+        "owner": "vercel",
+        "repo": "next.js",
+        "pullNumber": "${pr}",
+        "method": "get"
+      },
+      "assert_paths_exist": ["$.title", "$.body", "$.user.login", "$.state"]
+    },
+    {
+      "id": "diff",
+      "for_each": { "from": "seed", "path": "$[0].number", "as": "pr" },
+      "tool": "pull_request_read",
+      "arguments": {
+        "owner": "vercel",
+        "repo": "next.js",
+        "pullNumber": "${pr}",
+        "method": "get_diff"
+      },
+      "assert_paths_exist": []
+    }
+  ]
+}

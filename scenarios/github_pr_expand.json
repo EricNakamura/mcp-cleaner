@@ -1,0 +1,18 @@
+{
+  "scenario_id": "github_pr_expand",
+  "server": "github",
+  "steps": [
+    {
+      "id": "list_prs",
+      "tool": "list_pull_requests",
+      "arguments": { "owner": "vercel", "repo": "next.js", "state": "open", "perPage": 3 },
+      "assert_paths_exist": ["$[*].number", "$[*].title"]
+    },
+    {
+      "id": "recover",
+      "tool": "expand_handle",
+      "arguments": { "handle": "latest", "path": "$[*].body" },
+      "assert_paths_exist": ["$[*]"]
+    }
+  ]
+}

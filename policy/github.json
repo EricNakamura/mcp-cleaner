@@ -1,0 +1,419 @@
+{
+  "version": 1,
+  "server": "github",
+  "generated_from": {
+    "runs": 3,
+    "spans_sha256": "19dbc66e1e8b667695a201df0af846fa35adb7755e4ec63797e4d9ed5cff3264"
+  },
+  "prune": [
+    {
+      "tool": "list_pull_requests",
+      "path": "$[*].base.ref",
+      "reason": "never_read",
+      "bytes": 32
+    },
+    {
+      "tool": "list_pull_requests",
+      "path": "$[*].base.repo.description",
+      "reason": "never_read",
+      "bytes": 84
+    },
+    {
+      "tool": "list_pull_requests",
+      "path": "$[*].base.repo.full_name",
+      "reason": "never_read",
+      "bytes": 64
+    },
+    {
+      "tool": "list_pull_requests",
+      "path": "$[*].base.sha",
+      "reason": "never_read",
+      "bytes": 168
+    },
+    {
+      "tool": "list_pull_requests",
+      "path": "$[*].body",
+      "reason": "never_read",
+      "bytes": 17460
+    },
+    {
+      "tool": "list_pull_requests",
+      "path": "$[*].created_at",
+      "reason": "never_read",
+      "bytes": 88
+    },
+    {
+      "tool": "list_pull_requests",
+      "path": "$[*].draft",
+      "reason": "never_read",
+      "bytes": 17
+    },
+    {
+      "tool": "list_pull_requests",
+      "path": "$[*].head.ref",
+      "reason": "never_read",
+      "bytes": 154
+    },
+    {
+      "tool": "list_pull_requests",
+      "path": "$[*].head.repo.description",
+      "reason": "never_read",
+      "bytes": 84
+    },
+    {
+      "tool": "list_pull_requests",
+      "path": "$[*].head.repo.full_name",
+      "reason": "never_read",
+      "bytes": 64
+    },
+    {
+      "tool": "list_pull_requests",
+      "path": "$[*].head.sha",
+      "reason": "never_read",
+      "bytes": 168
+    },
+    {
+      "tool": "list_pull_requests",
+      "path": "$[*].html_url",
+      "reason": "never_read",
+      "bytes": 188
+    },
+    {
+      "tool": "list_pull_requests",
+      "path": "$[*].labels[*]",
+      "reason": "never_read",
+      "bytes": 146
+    },
+    {
+      "tool": "list_pull_requests",
+      "path": "$[*].merged",
+      "reason": "never_read",
+      "bytes": 20
+    },
+    {
+      "tool": "list_pull_requests",
+      "path": "$[*].state",
+      "reason": "never_read",
+      "bytes": 24
+    },
+    {
+      "tool": "list_pull_requests",
+      "path": "$[*].updated_at",
+      "reason": "never_read",
+      "bytes": 88
+    },
+    {
+      "tool": "list_pull_requests",
+      "path": "$[*].user.avatar_url",
+      "reason": "never_read",
+      "bytes": 209
+    },
+    {
+      "tool": "list_pull_requests",
+      "path": "$[*].user.id",
+      "reason": "never_read",
+      "bytes": 25
+    },
+    {
+      "tool": "list_pull_requests",
+      "path": "$[*].user.profile_url",
+      "reason": "never_read",
+      "bytes": 126
+    },
+    {
+      "tool": "pull_request_read",
+      "path": "$.additions",
+      "reason": "never_read",
+      "bytes": 3
+    },
+    {
+      "tool": "pull_request_read",
+      "path": "$.auto_merge",
+      "reason": "always_null",
+      "bytes": 4
+    },
+    {
+      "tool": "pull_request_read",
+      "path": "$.base.ref",
+      "reason": "never_read",
+      "bytes": 8
+    },
+    {
+      "tool": "pull_request_read",
+      "path": "$.base.repo.description",
+      "reason": "never_read",
+      "bytes": 21
+    },
+    {
+      "tool": "pull_request_read",
+      "path": "$.base.repo.full_name",
+      "reason": "never_read",
+      "bytes": 16
+    },
+    {
+      "tool": "pull_request_read",
+      "path": "$.base.sha",
+      "reason": "never_read",
+      "bytes": 42
+    },
+    {
+      "tool": "pull_request_read",
+      "path": "$.changed_files",
+      "reason": "never_read",
+      "bytes": 2
+    },
+    {
+      "tool": "pull_request_read",
+      "path": "$.comments",
+      "reason": "never_read",
+      "bytes": 1
+    },
+    {
+      "tool": "pull_request_read",
+      "path": "$.commits",
+      "reason": "never_read",
+      "bytes": 1
+    },
+    {
+      "tool": "pull_request_read",
+      "path": "$.created_at",
+      "reason": "never_read",
+      "bytes": 22
+    },
+    {
+      "tool": "pull_request_read",
+      "path": "$.deletions",
+      "reason": "never_read",
+      "bytes": 3
+    },
+    {
+      "tool": "pull_request_read",
+      "path": "$.draft",
+      "reason": "never_read",
+      "bytes": 4
+    },
+    {
+      "tool": "pull_request_read",
+      "path": "$.head.ref",
+      "reason": "never_read",
+      "bytes": 35
+    },
+    {
+      "tool": "pull_request_read",
+      "path": "$.head.repo.description",
+      "reason": "never_read",
+      "bytes": 21
+    },
+    {
+      "tool": "pull_request_read",
+      "path": "$.head.repo.full_name",
+      "reason": "never_read",
+      "bytes": 16
+    },
+    {
+      "tool": "pull_request_read",
+      "path": "$.head.sha",
+      "reason": "never_read",
+      "bytes": 42
+    },
+    {
+      "tool": "pull_request_read",
+      "path": "$.html_url",
+      "reason": "never_read",
+      "bytes": 47
+    },
+    {
+      "tool": "pull_request_read",
+      "path": "$.labels[*]",
+      "reason": "never_read",
+      "bytes": 46
+    },
+    {
+      "tool": "pull_request_read",
+      "path": "$.mergeable_state",
+      "reason": "never_read",
+      "bytes": 9
+    },
+    {
+      "tool": "pull_request_read",
+      "path": "$.merged",
+      "reason": "never_read",
+      "bytes": 5
+    },
+    {
+      "tool": "pull_request_read",
+      "path": "$.updated_at",
+      "reason": "never_read",
+      "bytes": 22
+    },
+    {
+      "tool": "pull_request_read",
+      "path": "$.user.avatar_url",
+      "reason": "never_read",
+      "bytes": 52
+    },
+    {
+      "tool": "pull_request_read",
+      "path": "$.user.id",
+      "reason": "never_read",
+      "bytes": 6
+    },
+    {
+      "tool": "pull_request_read",
+      "path": "$.user.profile_url",
+      "reason": "never_read",
+      "bytes": 33
+    },
+    {
+      "tool": "pull_request_read",
+      "path": "$[*].additions",
+      "reason": "never_read",
+      "bytes": 96
+    },
+    {
+      "tool": "pull_request_read",
+      "path": "$[*].changes",
+      "reason": "never_read",
+      "bytes": 96
+    },
+    {
+      "tool": "pull_request_read",
+      "path": "$[*].deletions",
+      "reason": "never_read",
+      "bytes": 25
+    },
+    {
+      "tool": "pull_request_read",
+      "path": "$[*].patch",
+      "reason": "never_read",
+      "bytes": 117189
+    },
+    {
+      "tool": "search_code",
+      "path": "$.incomplete_results",
+      "reason": "never_read",
+      "bytes": 5
+    },
+    {
+      "tool": "search_code",
+      "path": "$.items[*].repository",
+      "reason": "never_read",
+      "bytes": 160
+    },
+    {
+      "tool": "search_code",
+      "path": "$.items[*].sha",
+      "reason": "never_read",
+      "bytes": 420
+    },
+    {
+      "tool": "search_code",
+      "path": "$.items[*].text_matches[*].matches[*].indices[*]",
+      "reason": "never_read",
+      "bytes": 104
+    },
+    {
+      "tool": "search_code",
+      "path": "$.items[*].text_matches[*].matches[*].text",
+      "reason": "never_read",
+      "bytes": 242
+    },
+    {
+      "tool": "search_code",
+      "path": "$.items[*].text_matches[*].object_type",
+      "reason": "never_read",
+      "bytes": 208
+    },
+    {
+      "tool": "search_code",
+      "path": "$.items[*].text_matches[*].object_url",
+      "reason": "never_read",
+      "bytes": 2254
+    },
+    {
+      "tool": "search_code",
+      "path": "$.items[*].text_matches[*].property",
+      "reason": "never_read",
+      "bytes": 144
+    },
+    {
+      "tool": "search_code",
+      "path": "$.total_count",
+      "reason": "never_read",
+      "bytes": 3
+    },
+    {
+      "tool": "tools/list",
+      "path": "$..icons",
+      "reason": "never_read"
+    }
+  ],
+  "keep": [
+    {
+      "tool": "list_pull_requests",
+      "path": "$[*].number",
+      "reason": "hot_arg"
+    },
+    {
+      "tool": "list_pull_requests",
+      "path": "$[*].title",
+      "reason": "asserted"
+    },
+    {
+      "tool": "list_pull_requests",
+      "path": "$[*].user.login",
+      "reason": "asserted"
+    },
+    {
+      "tool": "pull_request_read",
+      "path": "$.body",
+      "reason": "asserted"
+    },
+    {
+      "tool": "pull_request_read",
+      "path": "$.number",
+      "reason": "hot_arg"
+    },
+    {
+      "tool": "pull_request_read",
+      "path": "$.state",
+      "reason": "asserted"
+    },
+    {
+      "tool": "pull_request_read",
+      "path": "$.title",
+      "reason": "asserted"
+    },
+    {
+      "tool": "pull_request_read",
+      "path": "$.user.login",
+      "reason": "asserted"
+    },
+    {
+      "tool": "pull_request_read",
+      "path": "$[*].filename",
+      "reason": "asserted"
+    },
+    {
+      "tool": "pull_request_read",
+      "path": "$[*].status",
+      "reason": "asserted"
+    },
+    {
+      "tool": "search_code",
+      "path": "$.items[*].name",
+      "reason": "asserted"
+    },
+    {
+      "tool": "search_code",
+      "path": "$.items[*].path",
+      "reason": "asserted"
+    },
+    {
+      "tool": "search_code",
+      "path": "$.items[*].text_matches[*].fragment",
+      "reason": "asserted"
+    }
+  ],
+  "views": []
+}

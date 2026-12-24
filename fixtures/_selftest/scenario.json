@@ -1,0 +1,19 @@
+{
+  "scenario_id": "selftest_pr_triage",
+  "server": "selftest",
+  "steps": [
+    {
+      "id": "list",
+      "tool": "list_prs",
+      "arguments": {},
+      "assert_paths_exist": ["$[*].number"]
+    },
+    {
+      "id": "get",
+      "for_each": { "from": "list", "path": "$[*].number", "as": "pr" },
+      "tool": "get_pr",
+      "arguments": { "pullNumber": "${pr}" },
+      "assert_paths_exist": ["$.state"]
+    }
+  ]
+}

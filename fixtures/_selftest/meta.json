@@ -1,0 +1,6 @@
+{
+  "sha256": "619227fe11a5b8ec33ff867ae2809d0ac99d3e8cf39250550c66cb5c8c3f45b0",
+  "toolsets": ["get_pr", "list_prs"],
+  "upstream": "selftest",
+  "version": "0.0.0"
+}

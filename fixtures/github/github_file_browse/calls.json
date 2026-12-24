@@ -1,0 +1,20 @@
+[
+  {
+    "request": {
+      "tool": "get_file_contents",
+      "arguments": {
+        "owner": "vercel",
+        "repo": "next.js",
+        "path": "app"
+      }
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "Resolved potential matches in the repository tree (resolved refs: {\"Ref\":\"refs/heads/canary\",\"SHA\":\"dd45957cf1aac970cfdbb7b88719c2fbf5a4c96c\"}, matching files: [\"apps/bundle-analyzer/app/\",\"bench/app-router-server/app/\",\"bench/basic-app/\"])."
+        }
+      ]
+    }
+  }
+]

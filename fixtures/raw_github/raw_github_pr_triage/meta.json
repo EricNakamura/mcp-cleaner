@@ -1,0 +1,10 @@
+{
+  "sha256": "402f9ffbb5a8289fed4e6e8525cbca6b779e6dc61db502554d9426f34968b31e",
+  "toolsets": [
+    "repos-get-pull-request",
+    "repos-list-pull-request-files",
+    "repos-list-pull-requests"
+  ],
+  "upstream": ".bin/raw/node_modules/.bin/openapi-mcp-server --transport stdio --openapi-spec specs/github-mini.yaml --disable-abbreviation",
+  "version": "1.0.0"
+}

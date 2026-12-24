@@ -1,0 +1,16 @@
+{
+  "scenario_id": "github_file_browse",
+  "server": "github",
+  "steps": [
+    {
+      "id": "listing",
+      "tool": "get_file_contents",
+      "arguments": {
+        "owner": "vercel",
+        "repo": "next.js",
+        "path": "packages"
+      },
+      "assert_paths_exist": ["$..name", "$..type"]
+    }
+  ]
+}

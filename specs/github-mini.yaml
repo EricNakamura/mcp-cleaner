@@ -1,0 +1,868 @@
+openapi: 3.0.3
+info:
+  title: GitHub REST (mini, thirty read-only endpoints)
+  version: "2022-11-28"
+  description: |
+    Hand-written subset of the public GitHub REST API, from
+    https://docs.github.com/en/rest. Thirty read-only endpoints covering the
+    surface a general-purpose wrapper exposes: repositories, branches, commits,
+    contents, releases, tags, contributors, pull requests, issues, search,
+    users, organizations, actions and gists. The response schemas for the
+    pull-request endpoints describe the real shape (the full PR object has ~80
+    fields); they are not exhaustive. Every other response is declared as an
+    opaque object: a wrapper that forwards the body does not need it.
+servers:
+  - url: https://api.github.com
+    description: Real GitHub. Overridden with --api-base-url for the local mock.
+paths:
+  /repos/{owner}/{repo}/pulls:
+    get:
+      operationId: repos_list_pull_requests
+      summary: List pull requests
+      parameters:
+        - { name: owner, in: path, required: true, schema: { type: string } }
+        - { name: repo, in: path, required: true, schema: { type: string } }
+        - name: state
+          in: query
+          schema: { type: string, enum: [open, closed, all], default: open }
+        - name: per_page
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 30 }
+      responses:
+        "200":
+          description: A list of pull requests
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/pull-request-simple" }
+  /repos/{owner}/{repo}/pulls/{pull_number}:
+    get:
+      operationId: repos_get_pull_request
+      summary: Get a pull request
+      parameters:
+        - { name: owner, in: path, required: true, schema: { type: string } }
+        - { name: repo, in: path, required: true, schema: { type: string } }
+        - { name: pull_number, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: A single pull request
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/pull-request" }
+  /repos/{owner}/{repo}/pulls/{pull_number}/files:
+    get:
+      operationId: repos_list_pull_request_files
+      summary: List pull request files
+      parameters:
+        - { name: owner, in: path, required: true, schema: { type: string } }
+        - { name: repo, in: path, required: true, schema: { type: string } }
+        - { name: pull_number, in: path, required: true, schema: { type: integer } }
+        - name: per_page
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 30 }
+      responses:
+        "200":
+          description: The files changed by the pull request
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/diff-entry" }
+  /repos/{owner}/{repo}:
+    get:
+      operationId: repos_get
+      summary: Get a repository
+      parameters:
+        - { name: owner, in: path, required: true, schema: { type: string } }
+        - { name: repo, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: A repository
+          content:
+            application/json:
+              schema: { type: object }
+  /users/{username}/repos:
+    get:
+      operationId: repos_list_for_user
+      summary: List repositories for a user
+      parameters:
+        - { name: username, in: path, required: true, schema: { type: string } }
+        - name: type
+          in: query
+          schema: { type: string, enum: [all, owner, member], default: owner }
+        - name: sort
+          in: query
+          schema:
+            { type: string, enum: [created, updated, pushed, full_name], default: full_name }
+        - name: direction
+          in: query
+          schema: { type: string, enum: [asc, desc], default: asc }
+        - name: per_page
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 30 }
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+      responses:
+        "200":
+          description: A list of repositories
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { type: object }
+  /repos/{owner}/{repo}/branches:
+    get:
+      operationId: repos_list_branches
+      summary: List branches
+      parameters:
+        - { name: owner, in: path, required: true, schema: { type: string } }
+        - { name: repo, in: path, required: true, schema: { type: string } }
+        - name: protected
+          in: query
+          schema: { type: boolean }
+        - name: per_page
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 30 }
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+      responses:
+        "200":
+          description: A list of branches
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { type: object }
+  /repos/{owner}/{repo}/commits:
+    get:
+      operationId: repos_list_commits
+      summary: List commits
+      parameters:
+        - { name: owner, in: path, required: true, schema: { type: string } }
+        - { name: repo, in: path, required: true, schema: { type: string } }
+        - name: sha
+          in: query
+          schema: { type: string }
+        - name: path
+          in: query
+          schema: { type: string }
+        - name: author
+          in: query
+          schema: { type: string }
+        - name: committer
+          in: query
+          schema: { type: string }
+        - name: since
+          in: query
+          schema: { type: string, format: date-time }
+        - name: until
+          in: query
+          schema: { type: string, format: date-time }
+        - name: per_page
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 30 }
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+      responses:
+        "200":
+          description: A list of commits
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { type: object }
+  /repos/{owner}/{repo}/contents/{path}:
+    get:
+      operationId: repos_get_content
+      summary: Get repository content
+      parameters:
+        - { name: owner, in: path, required: true, schema: { type: string } }
+        - { name: repo, in: path, required: true, schema: { type: string } }
+        - { name: path, in: path, required: true, schema: { type: string } }
+        - name: ref
+          in: query
+          schema: { type: string }
+      responses:
+        "200":
+          description: The content of the file or directory
+          content:
+            application/json:
+              schema: { type: object }
+  /repos/{owner}/{repo}/releases:
+    get:
+      operationId: repos_list_releases
+      summary: List releases
+      parameters:
+        - { name: owner, in: path, required: true, schema: { type: string } }
+        - { name: repo, in: path, required: true, schema: { type: string } }
+        - name: per_page
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 30 }
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+      responses:
+        "200":
+          description: A list of releases
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { type: object }
+  /repos/{owner}/{repo}/releases/{release_id}:
+    get:
+      operationId: repos_get_release
+      summary: Get a release
+      parameters:
+        - { name: owner, in: path, required: true, schema: { type: string } }
+        - { name: repo, in: path, required: true, schema: { type: string } }
+        - { name: release_id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: A release
+          content:
+            application/json:
+              schema: { type: object }
+  /repos/{owner}/{repo}/tags:
+    get:
+      operationId: repos_list_tags
+      summary: List repository tags
+      parameters:
+        - { name: owner, in: path, required: true, schema: { type: string } }
+        - { name: repo, in: path, required: true, schema: { type: string } }
+        - name: per_page
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 30 }
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+      responses:
+        "200":
+          description: A list of tags
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { type: object }
+  /repos/{owner}/{repo}/contributors:
+    get:
+      operationId: repos_list_contributors
+      summary: List repository contributors
+      parameters:
+        - { name: owner, in: path, required: true, schema: { type: string } }
+        - { name: repo, in: path, required: true, schema: { type: string } }
+        - name: anon
+          in: query
+          schema: { type: string, enum: ["true", "false"] }
+        - name: per_page
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 30 }
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+      responses:
+        "200":
+          description: A list of contributors
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { type: object }
+  /repos/{owner}/{repo}/pulls/{pull_number}/commits:
+    get:
+      operationId: repos_list_pull_request_commits
+      summary: List commits on a pull request
+      parameters:
+        - { name: owner, in: path, required: true, schema: { type: string } }
+        - { name: repo, in: path, required: true, schema: { type: string } }
+        - { name: pull_number, in: path, required: true, schema: { type: integer } }
+        - name: per_page
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 30 }
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+      responses:
+        "200":
+          description: A list of commits
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { type: object }
+  /repos/{owner}/{repo}/pulls/{pull_number}/reviews:
+    get:
+      operationId: repos_list_pull_request_reviews
+      summary: List reviews for a pull request
+      parameters:
+        - { name: owner, in: path, required: true, schema: { type: string } }
+        - { name: repo, in: path, required: true, schema: { type: string } }
+        - { name: pull_number, in: path, required: true, schema: { type: integer } }
+        - name: per_page
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 30 }
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+      responses:
+        "200":
+          description: A list of reviews
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { type: object }
+  /repos/{owner}/{repo}/pulls/{pull_number}/comments:
+    get:
+      operationId: repos_list_review_comments
+      summary: List review comments on a pull request
+      parameters:
+        - { name: owner, in: path, required: true, schema: { type: string } }
+        - { name: repo, in: path, required: true, schema: { type: string } }
+        - { name: pull_number, in: path, required: true, schema: { type: integer } }
+        - name: sort
+          in: query
+          schema: { type: string, enum: [created, updated], default: created }
+        - name: direction
+          in: query
+          schema: { type: string, enum: [asc, desc], default: desc }
+        - name: since
+          in: query
+          schema: { type: string, format: date-time }
+        - name: per_page
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 30 }
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+      responses:
+        "200":
+          description: A list of review comments
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { type: object }
+  /repos/{owner}/{repo}/pulls/{pull_number}/merge:
+    get:
+      operationId: repos_check_pull_request_merged
+      summary: Check if a pull request has been merged
+      parameters:
+        - { name: owner, in: path, required: true, schema: { type: string } }
+        - { name: repo, in: path, required: true, schema: { type: string } }
+        - { name: pull_number, in: path, required: true, schema: { type: integer } }
+      responses:
+        "204":
+          description: Response if pull request has been merged
+        "404":
+          description: Not Found if pull request has not been merged
+  /repos/{owner}/{repo}/issues:
+    get:
+      operationId: issues_list_for_repo
+      summary: List repository issues
+      parameters:
+        - { name: owner, in: path, required: true, schema: { type: string } }
+        - { name: repo, in: path, required: true, schema: { type: string } }
+        - name: milestone
+          in: query
+          schema: { type: string }
+        - name: state
+          in: query
+          schema: { type: string, enum: [open, closed, all], default: open }
+        - name: assignee
+          in: query
+          schema: { type: string }
+        - name: creator
+          in: query
+          schema: { type: string }
+        - name: mentioned
+          in: query
+          schema: { type: string }
+        - name: labels
+          in: query
+          schema: { type: string }
+        - name: sort
+          in: query
+          schema: { type: string, enum: [created, updated, comments], default: created }
+        - name: direction
+          in: query
+          schema: { type: string, enum: [asc, desc], default: desc }
+        - name: since
+          in: query
+          schema: { type: string, format: date-time }
+        - name: per_page
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 30 }
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+      responses:
+        "200":
+          description: A list of issues
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { type: object }
+  /repos/{owner}/{repo}/issues/{issue_number}:
+    get:
+      operationId: issues_get
+      summary: Get an issue
+      parameters:
+        - { name: owner, in: path, required: true, schema: { type: string } }
+        - { name: repo, in: path, required: true, schema: { type: string } }
+        - { name: issue_number, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: An issue
+          content:
+            application/json:
+              schema: { type: object }
+  /repos/{owner}/{repo}/issues/{issue_number}/comments:
+    get:
+      operationId: issues_list_comments
+      summary: List issue comments
+      parameters:
+        - { name: owner, in: path, required: true, schema: { type: string } }
+        - { name: repo, in: path, required: true, schema: { type: string } }
+        - { name: issue_number, in: path, required: true, schema: { type: integer } }
+        - name: since
+          in: query
+          schema: { type: string, format: date-time }
+        - name: per_page
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 30 }
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+      responses:
+        "200":
+          description: A list of comments
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { type: object }
+  /repos/{owner}/{repo}/issues/{issue_number}/labels:
+    get:
+      operationId: issues_list_labels
+      summary: List labels for an issue
+      parameters:
+        - { name: owner, in: path, required: true, schema: { type: string } }
+        - { name: repo, in: path, required: true, schema: { type: string } }
+        - { name: issue_number, in: path, required: true, schema: { type: integer } }
+        - name: per_page
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 30 }
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+      responses:
+        "200":
+          description: A list of labels
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { type: object }
+  /search/code:
+    get:
+      operationId: search_code
+      summary: Search code
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema: { type: string }
+        - name: sort
+          in: query
+          schema: { type: string, enum: [indexed] }
+        - name: order
+          in: query
+          schema: { type: string, enum: [desc, asc], default: desc }
+        - name: per_page
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 30 }
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+      responses:
+        "200":
+          description: A search result
+          content:
+            application/json:
+              schema: { type: object }
+  /search/repositories:
+    get:
+      operationId: search_repos
+      summary: Search repositories
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema: { type: string }
+        - name: sort
+          in: query
+          schema:
+            { type: string, enum: [stars, forks, help-wanted-issues, updated] }
+        - name: order
+          in: query
+          schema: { type: string, enum: [desc, asc], default: desc }
+        - name: per_page
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 30 }
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+      responses:
+        "200":
+          description: A search result
+          content:
+            application/json:
+              schema: { type: object }
+  /search/issues:
+    get:
+      operationId: search_issues
+      summary: Search issues and pull requests
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema: { type: string }
+        - name: sort
+          in: query
+          schema:
+            { type: string, enum: [comments, reactions, created, updated, interactions] }
+        - name: order
+          in: query
+          schema: { type: string, enum: [desc, asc], default: desc }
+        - name: per_page
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 30 }
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+      responses:
+        "200":
+          description: A search result
+          content:
+            application/json:
+              schema: { type: object }
+  /search/users:
+    get:
+      operationId: search_users
+      summary: Search users
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema: { type: string }
+        - name: sort
+          in: query
+          schema: { type: string, enum: [followers, repositories, joined] }
+        - name: order
+          in: query
+          schema: { type: string, enum: [desc, asc], default: desc }
+        - name: per_page
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 30 }
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+      responses:
+        "200":
+          description: A search result
+          content:
+            application/json:
+              schema: { type: object }
+  /search/commits:
+    get:
+      operationId: search_commits
+      summary: Search commits
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema: { type: string }
+        - name: sort
+          in: query
+          schema: { type: string, enum: [author-date, committer-date] }
+        - name: order
+          in: query
+          schema: { type: string, enum: [desc, asc], default: desc }
+        - name: per_page
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 30 }
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+      responses:
+        "200":
+          description: A search result
+          content:
+            application/json:
+              schema: { type: object }
+  /users/{username}:
+    get:
+      operationId: users_get_by_username
+      summary: Get a user
+      parameters:
+        - { name: username, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: A user
+          content:
+            application/json:
+              schema: { type: object }
+  /orgs/{org}:
+    get:
+      operationId: orgs_get
+      summary: Get an organization
+      parameters:
+        - { name: org, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: An organization
+          content:
+            application/json:
+              schema: { type: object }
+  /repos/{owner}/{repo}/actions/workflows:
+    get:
+      operationId: actions_list_workflows
+      summary: List repository workflows
+      parameters:
+        - { name: owner, in: path, required: true, schema: { type: string } }
+        - { name: repo, in: path, required: true, schema: { type: string } }
+        - name: per_page
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 30 }
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+      responses:
+        "200":
+          description: A list of workflows
+          content:
+            application/json:
+              schema: { type: object }
+  /repos/{owner}/{repo}/actions/workflows/{workflow_id}/runs:
+    get:
+      operationId: actions_list_workflow_runs
+      summary: List workflow runs for a workflow
+      parameters:
+        - { name: owner, in: path, required: true, schema: { type: string } }
+        - { name: repo, in: path, required: true, schema: { type: string } }
+        - name: workflow_id
+          in: path
+          required: true
+          schema: { type: string }
+          description: The workflow ID or the workflow file name.
+        - name: actor
+          in: query
+          schema: { type: string }
+        - name: branch
+          in: query
+          schema: { type: string }
+        - name: event
+          in: query
+          schema: { type: string }
+        - name: status
+          in: query
+          schema:
+            {
+              type: string,
+              enum:
+                [completed, action_required, cancelled, failure, neutral, skipped,
+                 stale, success, timed_out, in_progress, queued, requested, waiting],
+            }
+        - name: per_page
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 30 }
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+        - name: created
+          in: query
+          schema: { type: string }
+        - name: exclude_pull_requests
+          in: query
+          schema: { type: boolean }
+        - name: check_suite_id
+          in: query
+          schema: { type: integer }
+      responses:
+        "200":
+          description: A list of workflow runs
+          content:
+            application/json:
+              schema: { type: object }
+  /gists:
+    get:
+      operationId: gists_list
+      summary: List gists for the authenticated user
+      parameters:
+        - name: since
+          in: query
+          schema: { type: string, format: date-time }
+        - name: per_page
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 30 }
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+      responses:
+        "200":
+          description: A list of gists
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { type: object }
+components:
+  schemas:
+    # The real object carries ~80 keys. This is the shape, not the census:
+    # every *_url / _links member is what a naive REST->MCP wrapper ships and
+    # what the curated server drops.
+    pull-request-simple:
+      type: object
+      properties:
+        id: { type: integer }
+        node_id: { type: string }
+        number: { type: integer }
+        state: { type: string, enum: [open, closed] }
+        locked: { type: boolean }
+        title: { type: string }
+        user: { $ref: "#/components/schemas/simple-user" }
+        body: { type: string, nullable: true }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        closed_at: { type: string, format: date-time, nullable: true }
+        merged_at: { type: string, format: date-time, nullable: true }
+        labels: { type: array, items: { $ref: "#/components/schemas/label" } }
+        milestone: { $ref: "#/components/schemas/milestone" }
+        draft: { type: boolean }
+        head: { $ref: "#/components/schemas/branch-ref" }
+        base: { $ref: "#/components/schemas/branch-ref" }
+        _links: { $ref: "#/components/schemas/pull-request-links" }
+        url: { type: string }
+        html_url: { type: string }
+        diff_url: { type: string }
+        patch_url: { type: string }
+        issue_url: { type: string }
+        commits_url: { type: string }
+        review_comments_url: { type: string }
+        review_comment_url: { type: string }
+        comments_url: { type: string }
+        statuses_url: { type: string }
+        author_association: { type: string }
+        auto_merge: { type: object, nullable: true }
+        active_lock_reason: { type: string, nullable: true }
+    pull-request:
+      allOf:
+        - $ref: "#/components/schemas/pull-request-simple"
+        - type: object
+          properties:
+            merged: { type: boolean }
+            mergeable: { type: boolean, nullable: true }
+            rebaseable: { type: boolean, nullable: true }
+            mergeable_state: { type: string }
+            merged_by: { $ref: "#/components/schemas/simple-user" }
+            comments: { type: integer }
+            review_comments: { type: integer }
+            commits: { type: integer }
+            additions: { type: integer }
+            deletions: { type: integer }
+            changed_files: { type: integer }
+            maintainer_can_modify: { type: boolean }
+            merge_commit_sha: { type: string, nullable: true }
+            requested_reviewers: { type: array, items: { $ref: "#/components/schemas/simple-user" } }
+            requested_teams: { type: array, items: { type: object } }
+    branch-ref:
+      type: object
+      properties:
+        label: { type: string }
+        ref: { type: string }
+        sha: { type: string }
+        user: { $ref: "#/components/schemas/simple-user" }
+        repo: { $ref: "#/components/schemas/repository" }
+    repository:
+      type: object
+      properties:
+        id: { type: integer }
+        node_id: { type: string }
+        name: { type: string }
+        full_name: { type: string }
+        private: { type: boolean }
+        owner: { $ref: "#/components/schemas/simple-user" }
+        html_url: { type: string }
+        description: { type: string, nullable: true }
+        fork: { type: boolean }
+        url: { type: string }
+        default_branch: { type: string }
+        pushed_at: { type: string, format: date-time }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        stargazers_count: { type: integer }
+        watchers_count: { type: integer }
+        forks_count: { type: integer }
+        open_issues_count: { type: integer }
+        language: { type: string, nullable: true }
+        archived: { type: boolean }
+        disabled: { type: boolean }
+        visibility: { type: string }
+        license: { type: object, nullable: true }
+    # The *_url members are the point: a naive wrapper ships all of them.
+    simple-user:
+      type: object
+      properties: { login: { type: string }, id: { type: integer }, node_id: { type: string },
+        avatar_url: { type: string }, gravatar_id: { type: string, nullable: true }, url: { type: string },
+        html_url: { type: string }, followers_url: { type: string }, following_url: { type: string },
+        gists_url: { type: string }, starred_url: { type: string }, subscriptions_url: { type: string },
+        organizations_url: { type: string }, repos_url: { type: string }, events_url: { type: string },
+        received_events_url: { type: string }, type: { type: string }, site_admin: { type: boolean },
+        user_view_type: { type: string } }
+    label:
+      type: object
+      properties: { id: { type: integer }, node_id: { type: string }, url: { type: string },
+        name: { type: string }, description: { type: string, nullable: true },
+        color: { type: string }, default: { type: boolean } }
+    milestone:
+      type: object
+      nullable: true
+      properties: { url: { type: string }, html_url: { type: string }, labels_url: { type: string },
+        id: { type: integer }, node_id: { type: string }, number: { type: integer },
+        title: { type: string }, description: { type: string, nullable: true },
+        creator: { $ref: "#/components/schemas/simple-user" }, open_issues: { type: integer },
+        closed_issues: { type: integer }, state: { type: string },
+        created_at: { type: string, format: date-time }, updated_at: { type: string, format: date-time },
+        due_on: { type: string, format: date-time, nullable: true },
+        closed_at: { type: string, format: date-time, nullable: true } }
+    pull-request-links:
+      type: object
+      properties: { self: { $ref: "#/components/schemas/link" }, html: { $ref: "#/components/schemas/link" },
+        issue: { $ref: "#/components/schemas/link" }, comments: { $ref: "#/components/schemas/link" },
+        review_comments: { $ref: "#/components/schemas/link" },
+        review_comment: { $ref: "#/components/schemas/link" },
+        commits: { $ref: "#/components/schemas/link" }, statuses: { $ref: "#/components/schemas/link" } }
+    link:
+      type: object
+      properties:
+        href: { type: string }
+    diff-entry:
+      type: object
+      properties:
+        sha: { type: string }
+        filename: { type: string }
+        status: { type: string, enum: [added, removed, modified, renamed, copied, changed, unchanged] }
+        additions: { type: integer }
+        deletions: { type: integer }
+        changes: { type: integer }
+        blob_url: { type: string }
+        raw_url: { type: string }
+        contents_url: { type: string }
+        patch: { type: string }
+        previous_filename: { type: string }

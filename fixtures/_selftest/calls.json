@@ -1,0 +1,37 @@
+[
+  {
+    "request": { "tool": "list_prs", "arguments": {} },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "[{\"number\":1,\"title\":\"Fix typo\"},{\"number\":2,\"title\":\"Add tests\"},{\"number\":3,\"title\":\"Bump deps\"}]"
+        }
+      ]
+    }
+  },
+  {
+    "request": { "tool": "get_pr", "arguments": { "pullNumber": 1 } },
+    "result": {
+      "content": [
+        { "type": "text", "text": "{\"number\":1,\"state\":\"open\",\"title\":\"Fix typo\"}" }
+      ]
+    }
+  },
+  {
+    "request": { "tool": "get_pr", "arguments": { "pullNumber": 2 } },
+    "result": {
+      "content": [
+        { "type": "text", "text": "{\"number\":2,\"state\":\"closed\",\"title\":\"Add tests\"}" }
+      ]
+    }
+  },
+  {
+    "request": { "tool": "get_pr", "arguments": { "pullNumber": 3 } },
+    "result": {
+      "content": [
+        { "type": "text", "text": "{\"number\":3,\"state\":\"open\",\"title\":\"Bump deps\"}" }
+      ]
+    }
+  }
+]

@@ -1,0 +1,23 @@
+{
+  "scenario_id": "raw_github_pr_deep",
+  "server": "raw_github",
+  "steps": [
+    {
+      "id": "seed",
+      "tool": "repos-list-pull-requests",
+      "arguments": { "owner": "vercel", "repo": "next.js", "state": "open", "per_page": 1 },
+      "assert_paths_exist": ["$[*].number"]
+    },
+    {
+      "id": "detail",
+      "for_each": { "from": "seed", "path": "$[0].number", "as": "pr" },
+      "tool": "repos-get-pull-request",
+      "arguments": {
+        "owner": "vercel",
+        "repo": "next.js",
+        "pull_number": "${pr}"
+      },
+      "assert_paths_exist": ["$.title", "$.body", "$.user.login", "$.state"]
+    }
+  ]
+}

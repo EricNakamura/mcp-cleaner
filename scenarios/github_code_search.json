@@ -1,0 +1,19 @@
+{
+  "scenario_id": "github_code_search",
+  "server": "github",
+  "steps": [
+    {
+      "id": "search",
+      "tool": "search_code",
+      "arguments": {
+        "query": "useEffect repo:vercel/next.js",
+        "perPage": 10
+      },
+      "assert_paths_exist": [
+        "$.items[*].path",
+        "$.items[*].name",
+        "$.items[*].text_matches[*].fragment"
+      ]
+    }
+  ]
+}

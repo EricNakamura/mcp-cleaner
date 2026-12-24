@@ -1,0 +1,25 @@
+{
+  "tools": [
+    {
+      "name": "list_prs",
+      "description": "List pull requests",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_pr",
+      "description": "Get a pull request",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "pullNumber": { "type": "number" }
+        },
+        "required": ["pullNumber"],
+        "additionalProperties": false
+      }
+    }
+  ]
+}
