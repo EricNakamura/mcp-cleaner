@@ -54,7 +54,7 @@ function minorPin(version: string): string {
   return `${major}.${minor}`;
 }
 
-export type SidecarCommandOptions = { self?: string; npx?: string; version?: string };
+export type SidecarCommandOptions = { self?: string; npx?: string; version?: string; keepIcons?: boolean };
 
 /**
  * The argv that launches the sidecar. Dev runs use the repo CLI; a run from the
@@ -63,14 +63,15 @@ export type SidecarCommandOptions = { self?: string; npx?: string; version?: str
  */
 export function sidecarCommand(options: SidecarCommandOptions = {}): string[] {
   const self = options.self ?? fileURLToPath(import.meta.url);
+  const keep = options.keepIcons ? ["--keep-icons"] : [];
   if (self.endsWith(".ts")) {
-    return [process.execPath, fileURLToPath(new URL("./cli.ts", import.meta.url)), "sidecar", "--mode=shaper"];
+    return [process.execPath, fileURLToPath(new URL("./cli.ts", import.meta.url)), "sidecar", "--mode=shaper", ...keep];
   }
   if (/[\\/]_npx[\\/]/.test(self)) {
     const npx = options.npx ?? findOnPath("npx") ?? "npx";
-    return [npx, "-y", `mcp-cleaner@${minorPin(options.version ?? packageVersion())}`, "sidecar", "--mode=shaper"];
+    return [npx, "-y", `mcp-cleaner@${minorPin(options.version ?? packageVersion())}`, "sidecar", "--mode=shaper", ...keep];
   }
-  return [process.execPath, self, "sidecar", "--mode=shaper"];
+  return [process.execPath, self, "sidecar", "--mode=shaper", ...keep];
 }
 
 export type HttpTransportKind = "streamable" | "sse";
@@ -87,9 +88,10 @@ export function httpSidecarCommand(
   url: string,
   transport: HttpTransportKind = "streamable",
   oauth?: OAuthSpec,
+  keepIcons = false,
 ): string[] {
   return [
-    ...sidecarCommand(),
+    ...sidecarCommand({ keepIcons }),
     "--url",
     url,
     ...(transport === "sse" ? ["--transport", "sse"] : []),
@@ -187,11 +189,12 @@ export function localRemoteEntry(
   transport: HttpTransportKind,
   headers: Headers,
   oauth?: OAuthSpec,
+  keepIcons = false,
 ): Record<string, unknown> {
   const base = { ...(existing ?? {}) };
   for (const field of ["url", "protocol", "oauth", "headers"]) delete base[field];
   if (kind !== "opencode") delete base.type;
-  const argv = httpSidecarCommand(url, transport, oauth);
+  const argv = httpSidecarCommand(url, transport, oauth, keepIcons);
   return withHeaders(kind, { ...base, ...entryFor(kind, argv) }, headers);
 }
 
@@ -286,7 +289,7 @@ export function kindForPath(file: string): ClientKind {
   return basename(file).toLowerCase().includes("opencode") ? "opencode" : "claude";
 }
 
-export type InstallOptions = { dryRun?: boolean };
+export type InstallOptions = { dryRun?: boolean; keepIcons?: boolean };
 
 export type InstallResult = {
   backup?: string;
@@ -366,6 +369,7 @@ export function installHttpIntoFile(
   headers: Headers = {},
   options: InstallOptions = {},
   oauth?: OAuthSpec,
+  keepIcons = false,
 ): InstallResult {
   const { path, config } = readConfig(file);
   const server = serversOf(kind, config).find((candidate) => candidate.name === name);
@@ -375,7 +379,7 @@ export function installHttpIntoFile(
   if (mergedOAuth && hasAuthorization(mergedHeaders)) {
     throw new ConfigError("escolha --oauth ou --header Authorization, não os dois");
   }
-  const entry = localRemoteEntry(kind, existing, url, transport, mergedHeaders, mergedOAuth);
+  const entry = localRemoteEntry(kind, existing, url, transport, mergedHeaders, mergedOAuth, keepIcons);
   const target = server ? [configKey(kind), ...server.path] : [configKey(kind), name];
   return saveConfig(path, config, setAtPath(config, target, entry), kind, options);
 }
@@ -411,6 +415,7 @@ export function wrapServerInFile(
       remoteTransportOf(server.entry),
       headersOf(server.entry),
       oauthOf(server.entry),
+      options.keepIcons,
     );
     const next = setAtPath(config, [configKey(kind), ...server.path], entry);
     return saveConfig(path, config, next, kind, options);
@@ -420,7 +425,7 @@ export function wrapServerInFile(
     throw new ConfigError(`"${name}" não tem um comando local para envolver em ${path}.`);
   }
   if (isWrapped(upstream)) return { changed: false, config, file: path, kind };
-  const argv = [...sidecarCommand(), "--", ...upstream];
+  const argv = [...sidecarCommand({ keepIcons: options.keepIcons }), "--", ...upstream];
   const next = setAtPath(config, [configKey(kind), ...server.path], wrapEntry(kind, server.entry, argv));
   return saveConfig(path, config, next, kind, options);
 }

@@ -1,6 +1,6 @@
 {
   "name": "mcp-cleaner",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "MCP proxy that trims unused tool metadata and payloads, learning a policy from session traces.",
   "license": "MIT",
   "type": "module",

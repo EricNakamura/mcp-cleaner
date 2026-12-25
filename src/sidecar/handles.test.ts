@@ -21,6 +21,17 @@ test("expires a handle past its ttl", () => {
   assert.equal(store.get(id), undefined);
 });
 
+test("toolOf ignores expired and evicted handles", () => {
+  const expired = new HandleStore(1024, -1);
+  const expiredId = expired.put([{ a: 1 }], "t");
+  assert.equal(expired.toolOf(expiredId), undefined);
+
+  const evicted = new HandleStore(30, 60_000);
+  const first = evicted.put([{ a: "0123456789" }], "t");
+  evicted.put([{ b: "0123456789" }], "u");
+  assert.equal(evicted.toolOf(first), undefined);
+});
+
 test("evicts the oldest handle when the byte budget is exceeded", () => {
   const store = new HandleStore(30, 60_000);
   const first = store.put([{ a: "0123456789" }], "t");

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -10,9 +10,15 @@ const cli = fileURLToPath(new URL("../cli.ts", import.meta.url));
 
 type Run = { out: string; err: string; code: number | null };
 
-function run(upstreamScript: string, input: string, extra: string[] = []): Promise<Run> {
+function run(
+  upstreamScript: string,
+  input: string,
+  extra: string[] = [],
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<Run> {
   return new Promise((resolve) => {
     const child = spawn(process.execPath, [cli, "sidecar", ...extra, "--", process.execPath, "-e", upstreamScript], {
+      env,
       stdio: ["pipe", "pipe", "pipe"],
     });
     let out = "";
@@ -65,4 +71,33 @@ test("keeps the exit code of the upstream", async () => {
   const { code } = await run("process.exit(3)", "");
 
   assert.equal(code, 3);
+});
+
+test("does not invent a policy file when initialize never arrives", async () => {
+  const home = mkdtempSync(join(tmpdir(), "policy-unknown-"));
+  const dir = mkdtempSync(join(tmpdir(), "policy-"));
+  const policy = join(dir, "p.json");
+  writeFileSync(policy, JSON.stringify({ version: 2, server: "t", prune: [], keep: [], views: [] }));
+  const before = readFileSync(policy, "utf8");
+  const upstream = `
+    process.stdin.on("data", (chunk) => {
+      for (const line of chunk.toString().split("\\n")) {
+        if (!line.trim()) continue;
+        const message = JSON.parse(line);
+        if (message.method !== "tools/call") continue;
+        const result = { content: [{ type: "text", text: JSON.stringify({ a: 1 }) }] };
+        process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: message.id, result }) + "\\n");
+      }
+    });
+  `;
+  const { out } = await run(
+    upstream,
+    request(1, "tools/call", { name: "get_pr", arguments: {} }),
+    ["--mode=shaper", `--policy=${policy}`],
+    { ...process.env, HOME: home },
+  );
+
+  assert.match(out, /"id":1/);
+  assert.equal(readFileSync(policy, "utf8"), before);
+  assert.equal(existsSync(join(home, ".mcp-cleaner")), false);
 });

@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
-import { chmodSync, closeSync, existsSync, linkSync, mkdirSync, openSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { Server } from "node:http";
 import { homedir } from "node:os";
@@ -10,16 +10,44 @@ import {
   refreshAuthorization,
   selectResourceURL,
 } from "@modelcontextprotocol/sdk/client/auth.js";
-import type { OAuthClientProvider } from "@modelcontextprotocol/sdk/client/auth.js";
+import type { OAuthClientProvider, OAuthDiscoveryState } from "@modelcontextprotocol/sdk/client/auth.js";
 import type {
   OAuthClientInformationMixed,
   OAuthClientMetadata,
   OAuthTokens,
 } from "@modelcontextprotocol/sdk/shared/auth.js";
+import { createLockOwner, releaseFileLock, tryAcquireFileLock } from "./file-lock.ts";
 
 export type OAuthSpec = { scope?: string };
 
 const REFRESH_SKEW_MS = 30_000;
+const CLIENT_ID_ENV = "MCP_CLEANER_OAUTH_CLIENT_ID";
+const CLIENT_SECRET_ENV = "MCP_CLEANER_OAUTH_CLIENT_SECRET";
+
+function readEnvClient(): OAuthClientInformationMixed | undefined {
+  const clientId = process.env[CLIENT_ID_ENV];
+  const clientSecret = process.env[CLIENT_SECRET_ENV];
+  if (clientSecret && !clientId) {
+    throw new Error(
+      `OAuth: ${CLIENT_SECRET_ENV} definido sem ${CLIENT_ID_ENV}; informe o client_id pré-registrado (e o secret, se houver).`,
+    );
+  }
+  return clientId ? { client_id: clientId, ...(clientSecret ? { client_secret: clientSecret } : {}) } : undefined;
+}
+
+/** Adds a configuration hint when dynamic registration fails without a pre-registered client. */
+export function oauthErrorMessage(error: unknown): string {
+  const text = error instanceof Error ? error.message : String(error);
+  const name = error instanceof Error ? error.name : "";
+  if (
+    !process.env[CLIENT_ID_ENV] &&
+    (/dynamic client registration/i.test(text) ||
+      /^(InvalidClientMetadataError|InvalidClientError|UnauthorizedClientError)$/.test(name))
+  ) {
+    return `${text} (defina ${CLIENT_ID_ENV} e, se o cliente tiver segredo, ${CLIENT_SECRET_ENV} no ambiente do app para usar um cliente pré-registrado)`;
+  }
+  return text;
+}
 
 type Stored = {
   clientInformation?: OAuthClientInformationMixed;
@@ -122,6 +150,16 @@ function listen(server: Server, port: number): Promise<number> {
 export function createOAuthSession(options: { serverUrl: string; scope?: string; storageFile?: string }): OAuthSession {
   const file = options.storageFile ?? oauthStorageFile(options.serverUrl);
   const store = loadStore(file);
+  const envClient = readEnvClient();
+  if (envClient) delete store.clientInformation;
+  const explicitScope = options.scope && options.scope.trim() ? options.scope : undefined;
+  let discoveryState: OAuthDiscoveryState | undefined;
+  const announcedScope = (): string | undefined => {
+    const resourceScopes = discoveryState?.resourceMetadata?.scopes_supported?.filter(Boolean).join(" ");
+    if (resourceScopes) return resourceScopes;
+    const serverScopes = discoveryState?.authorizationServerMetadata?.scopes_supported?.filter(Boolean).join(" ");
+    return serverScopes || undefined;
+  };
   let redirectUrl: string | undefined;
   let expectedState: string | undefined;
   let codePromise: Promise<string> | undefined;
@@ -132,86 +170,25 @@ export function createOAuthSession(options: { serverUrl: string; scope?: string;
       }
     | undefined;
   const lockFile = `${file}.lock`;
-  const lockOwner = `${process.pid}:${randomBytes(8).toString("hex")}`;
+  const lockOwner = createLockOwner();
   let lockHeld = false;
-
-  const pidAlive = (pid: number): boolean => {
-    try {
-      process.kill(pid, 0);
-      return true;
-    } catch (error) {
-      return (error as NodeJS.ErrnoException).code === "EPERM";
-    }
-  };
 
   const releaseLock = () => {
     if (!lockHeld) return;
     lockHeld = false;
-    try {
-      if (readFileSync(lockFile, "utf8").trim() === lockOwner) unlinkSync(lockFile);
-    } catch {
-      // already gone or ownership changed
-    }
+    releaseFileLock(lockFile, lockOwner);
   };
 
   const tryTakeLock = (): boolean => {
     mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
-    for (let attempt = 0; attempt < 3; attempt++) {
-      try {
-        const fd = openSync(lockFile, "wx", 0o600);
-        try {
-          writeFileSync(fd, `${lockOwner}\n`);
-        } finally {
-          closeSync(fd);
-        }
-        lockHeld = true;
-        return true;
-      } catch (error) {
-        // Best effort: if the lock cannot be created, proceed without it rather than hang.
-        if ((error as NodeJS.ErrnoException).code !== "EEXIST") return true;
-        let content: string;
-        try {
-          content = readFileSync(lockFile, "utf8").trim();
-        } catch {
-          continue;
-        }
-        const pid = Number(content.split(":")[0]);
-        if (Number.isFinite(pid) && pidAlive(pid)) return false;
-        // Move the stale lock aside atomically, then verify it is still the same stale file.
-        const moved = `${lockFile}.${lockOwner}.${attempt}.stale`;
-        try {
-          renameSync(lockFile, moved);
-        } catch {
-          continue;
-        }
-        let movedContent = "";
-        try {
-          movedContent = readFileSync(moved, "utf8").trim();
-        } catch {
-          // unreadable stale lock; treat as stale
-        }
-        if (movedContent !== content) {
-          // Someone replaced the stale lock while we read it; restore without clobbering a newer lock.
-          try {
-            linkSync(moved, lockFile);
-          } catch {
-            // another lock already exists; keep it
-          }
-          try {
-            unlinkSync(moved);
-          } catch {
-            // already gone
-          }
-          return false;
-        }
-        try {
-          unlinkSync(moved);
-        } catch {
-          // already gone
-        }
-      }
+    try {
+      if (!tryAcquireFileLock(lockFile, lockOwner)) return false;
+    } catch {
+      // Best effort: if the lock cannot be created, proceed without it rather than hang.
+      return true;
     }
-    return false;
+    lockHeld = true;
+    return true;
   };
 
   const callbackServer = createServer((req, res) => {
@@ -248,6 +225,7 @@ export function createOAuthSession(options: { serverUrl: string; scope?: string;
   };
 
   const ensureRegistration = () => {
+    if (envClient) return;
     // A different callback port means a different redirect_uri; drop the old
     // client registration so dynamic registration happens again.
     if (registrationMismatch()) {
@@ -324,13 +302,14 @@ export function createOAuthSession(options: { serverUrl: string; scope?: string;
       return redirectUrl;
     },
     get clientMetadata(): OAuthClientMetadata {
+      const scope = explicitScope ?? announcedScope();
       return {
         client_name: "mcp-cleaner",
         redirect_uris: redirectUrl ? [redirectUrl] : [],
         grant_types: ["authorization_code", "refresh_token"],
         response_types: ["code"],
         token_endpoint_auth_method: "none",
-        ...(options.scope ? { scope: options.scope } : {}),
+        ...(scope ? { scope } : {}),
       };
     },
     state() {
@@ -338,14 +317,32 @@ export function createOAuthSession(options: { serverUrl: string; scope?: string;
       return expectedState;
     },
     clientInformation() {
+      if (envClient) return envClient;
       // Keep the registered client for refresh, but re-register for this
       // process's callback port once a full login is needed.
       if ((!store.tokens || !store.tokens.refresh_token) && registrationMismatch()) ensureRegistration();
       return store.clientInformation;
     },
     saveClientInformation(clientInformation) {
+      if (envClient) return;
       store.clientInformation = clientInformation;
       saveStore(file, store);
+    },
+    saveDiscoveryState(state) {
+      if (explicitScope) {
+        // The SDK ranks protected-resource scopes above client metadata; rewrite
+        // them so an explicit --oauth-scope keeps overriding announced scopes.
+        if (state.resourceMetadata?.scopes_supported) state.resourceMetadata.scopes_supported = [explicitScope];
+        if (state.authorizationServerMetadata?.scopes_supported) {
+          state.authorizationServerMetadata.scopes_supported = [explicitScope];
+        }
+      }
+      discoveryState = state;
+      if (!envClient && state.authorizationServerMetadata && !state.authorizationServerMetadata.registration_endpoint) {
+        throw new Error(
+          `OAuth: este servidor não oferece registro dinâmico de cliente (DCR); defina ${CLIENT_ID_ENV} e, se o cliente tiver segredo, ${CLIENT_SECRET_ENV} no ambiente do app.`,
+        );
+      }
     },
     tokens() {
       return store.tokens;
@@ -362,6 +359,11 @@ export function createOAuthSession(options: { serverUrl: string; scope?: string;
       return store.codeVerifier;
     },
     redirectToAuthorization(authorizationUrl) {
+      if (!explicitScope && !authorizationUrl.searchParams.get("scope")) {
+        throw new Error(
+          'OAuth: o servidor não anunciou escopos e --oauth-scope não foi informado; informe --oauth-scope "escopo1 escopo2" (ou o campo oauth.scope na configuração) para completar o login.',
+        );
+      }
       if (pending) return;
       let resolveCode!: (code: string) => void;
       let rejectCode!: (error: Error) => void;
@@ -376,12 +378,13 @@ export function createOAuthSession(options: { serverUrl: string; scope?: string;
       if (!process.env.MCP_CLEANER_NO_BROWSER) openBrowser(authorizationUrl);
     },
     invalidateCredentials(scope) {
-      if (scope === "all" || scope === "client") delete store.clientInformation;
+      if (!envClient && (scope === "all" || scope === "client")) delete store.clientInformation;
       if (scope === "all" || scope === "tokens") {
         delete store.tokens;
         delete store.expiresAt;
       }
       if (scope === "all" || scope === "verifier") delete store.codeVerifier;
+      if (scope === "all" || scope === "discovery") discoveryState = undefined;
       saveStore(file, store);
     },
   };
@@ -389,7 +392,7 @@ export function createOAuthSession(options: { serverUrl: string; scope?: string;
   async function refreshAccessToken(): Promise<void> {
     const current = store.tokens;
     if (!current?.refresh_token) throw new Error("sem refresh_token");
-    const clientInfo = store.clientInformation;
+    const clientInfo = envClient ?? store.clientInformation;
     if (!clientInfo) throw new Error("sem clientInformation");
     const info = await discoverOAuthServerInfo(options.serverUrl);
     const issuer = String(info.authorizationServerUrl);

@@ -1,4 +1,5 @@
 import { JSONPath } from "jsonpath-plus";
+import type { View } from "./views.ts";
 
 /** Rule shapes come from AGENTS.md; `bytes` is informational and may be absent. */
 export type PruneRule = { tool: string; path: string; reason: string; bytes?: number };
@@ -11,7 +12,7 @@ export type Policy = {
   server: string;
   prune: PruneRule[];
   keep: unknown[];
-  views: unknown[];
+  views: View[];
   evidence?: Evidence[];
 };
 

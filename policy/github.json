@@ -346,6 +346,144 @@
       "tool": "tools/list",
       "path": "$..icons",
       "reason": "never_read"
+    },
+    {
+      "tool": "view_github_pr_triage",
+      "path": "$[*].additions",
+      "reason": "never_read",
+      "bytes": 96
+    },
+    {
+      "tool": "view_github_pr_triage",
+      "path": "$[*].base.ref",
+      "reason": "never_read",
+      "bytes": 488
+    },
+    {
+      "tool": "view_github_pr_triage",
+      "path": "$[*].base.repo.description",
+      "reason": "never_read",
+      "bytes": 1281
+    },
+    {
+      "tool": "view_github_pr_triage",
+      "path": "$[*].base.repo.full_name",
+      "reason": "never_read",
+      "bytes": 976
+    },
+    {
+      "tool": "view_github_pr_triage",
+      "path": "$[*].base.sha",
+      "reason": "never_read",
+      "bytes": 2562
+    },
+    {
+      "tool": "view_github_pr_triage",
+      "path": "$[*].body",
+      "reason": "never_read",
+      "bytes": 336136
+    },
+    {
+      "tool": "view_github_pr_triage",
+      "path": "$[*].changes",
+      "reason": "never_read",
+      "bytes": 96
+    },
+    {
+      "tool": "view_github_pr_triage",
+      "path": "$[*].created_at",
+      "reason": "never_read",
+      "bytes": 1342
+    },
+    {
+      "tool": "view_github_pr_triage",
+      "path": "$[*].deletions",
+      "reason": "never_read",
+      "bytes": 25
+    },
+    {
+      "tool": "view_github_pr_triage",
+      "path": "$[*].draft",
+      "reason": "never_read",
+      "bytes": 245
+    },
+    {
+      "tool": "view_github_pr_triage",
+      "path": "$[*].head.ref",
+      "reason": "never_read",
+      "bytes": 2178
+    },
+    {
+      "tool": "view_github_pr_triage",
+      "path": "$[*].head.repo.description",
+      "reason": "never_read",
+      "bytes": 1281
+    },
+    {
+      "tool": "view_github_pr_triage",
+      "path": "$[*].head.repo.full_name",
+      "reason": "never_read",
+      "bytes": 976
+    },
+    {
+      "tool": "view_github_pr_triage",
+      "path": "$[*].head.sha",
+      "reason": "never_read",
+      "bytes": 2562
+    },
+    {
+      "tool": "view_github_pr_triage",
+      "path": "$[*].html_url",
+      "reason": "never_read",
+      "bytes": 2867
+    },
+    {
+      "tool": "view_github_pr_triage",
+      "path": "$[*].labels[*]",
+      "reason": "never_read",
+      "bytes": 2565
+    },
+    {
+      "tool": "view_github_pr_triage",
+      "path": "$[*].merged",
+      "reason": "never_read",
+      "bytes": 305
+    },
+    {
+      "tool": "view_github_pr_triage",
+      "path": "$[*].patch",
+      "reason": "never_read",
+      "bytes": 117151
+    },
+    {
+      "tool": "view_github_pr_triage",
+      "path": "$[*].state",
+      "reason": "never_read",
+      "bytes": 366
+    },
+    {
+      "tool": "view_github_pr_triage",
+      "path": "$[*].updated_at",
+      "reason": "never_read",
+      "bytes": 1342
+    },
+    {
+      "tool": "view_github_pr_triage",
+      "path": "$[*].user.avatar_url",
+      "reason": "never_read",
+      "bytes": 3173
+    },
+    {
+      "tool": "view_github_pr_triage",
+      "path": "$[*].user.id",
+      "reason": "never_read",
+      "bytes": 367
+    },
+    {
+      "tool": "view_github_pr_triage",
+      "path": "$[*].user.profile_url",
+      "reason": "never_read",
+      "bytes": 2007
     }
   ],
   "keep": [
@@ -415,5 +553,35 @@
       "reason": "asserted"
     }
   ],
-  "views": []
+  "views": [
+    {
+      "name": "github_pr_triage",
+      "description": "List open pull requests and fetch changed files for each, joined 1:N by pull request (read-only).",
+      "max_calls": 20,
+      "root": {
+        "tool": "list_pull_requests",
+        "arguments": {
+          "owner": "vercel",
+          "repo": "next.js",
+          "state": "open",
+          "perPage": 3
+        }
+      },
+      "leg": {
+        "tool": "pull_request_read",
+        "for_each": {
+          "from": "root",
+          "path": "$[*].number",
+          "as": "pr"
+        },
+        "arguments": {
+          "owner": "vercel",
+          "repo": "next.js",
+          "pullNumber": "${pr}",
+          "method": "get_files"
+        },
+        "join": "1:N"
+      }
+    }
+  ]
 }

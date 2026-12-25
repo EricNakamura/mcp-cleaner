@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -76,4 +76,160 @@ test("passthrough proxies a real MCP handshake", async () => {
   assert.match(content[0]!.text, /"state":"closed"/);
 
   await client.close();
+});
+
+const fixtures = join(root, "fixtures/_selftest");
+const defaultPolicyName = "mcp-telemetry-replay.json";
+
+function writePolicy(file: string): string {
+  writeFileSync(
+    file,
+    `${JSON.stringify(
+      {
+        version: 2,
+        server: "mcp-telemetry-replay",
+        prune: [{ tool: "get_pr", path: "$.state", reason: "never_read" }],
+        keep: [{ tool: "get_pr", path: "$.title", reason: "manual" }],
+        views: [],
+      },
+      null,
+      2,
+    )}\n`,
+  );
+  return readFileSync(file, "utf8");
+}
+
+async function withReplayClient(
+  home: string,
+  sidecarArgs: string[],
+  run: (client: Client) => Promise<void>,
+): Promise<void> {
+  const transport = new StdioClientTransport({
+    command: process.execPath,
+    args: [
+      cli,
+      "sidecar",
+      ...sidecarArgs,
+      "--",
+      process.execPath,
+      cli,
+      "replay",
+      `--fixtures=${fixtures}`,
+    ],
+    env: { ...process.env, HOME: home },
+  });
+  const client = new Client({ name: "policy-test", version: "0.0.0" });
+  await client.connect(transport);
+  try {
+    await run(client);
+  } finally {
+    await client.close();
+  }
+}
+
+test("--policy is read-only and learning writes to the default policy under HOME", async () => {
+  const home = mkdtempSync(join(tmpdir(), "mcp-telemetry-home-"));
+  const policyDir = mkdtempSync(join(tmpdir(), "mcp-telemetry-policy-"));
+  const policyFile = join(policyDir, "policy.json");
+  const before = writePolicy(policyFile);
+
+  await withReplayClient(home, ["--mode=shaper", `--policy=${policyFile}`], async (client) => {
+    const result = await client.callTool({ name: "get_pr", arguments: { pullNumber: 1 } });
+    const content = result.content as Array<{ text: string }>;
+    assert.doesNotMatch(content[0]!.text, /"state"/);
+  });
+
+  assert.equal(readFileSync(policyFile, "utf8"), before);
+  assert.deepEqual(readdirSync(policyDir), ["policy.json"]);
+
+  const defaultFile = join(home, ".mcp-cleaner", defaultPolicyName);
+  assert.equal(existsSync(defaultFile), true);
+  const learned = JSON.parse(readFileSync(defaultFile, "utf8")) as {
+    keep: Array<{ tool: string; path: string; reason: string }>;
+    evidence?: Array<{ tool: string; path: string }>;
+  };
+  assert.deepEqual(learned.keep, [{ tool: "get_pr", path: "$.title", reason: "manual" }]);
+  assert.ok(learned.evidence?.some((entry) => entry.tool === "get_pr" && entry.path === "$.number"));
+});
+
+test("learning with --policy merges into an existing default policy", async () => {
+  const home = mkdtempSync(join(tmpdir(), "mcp-telemetry-home-"));
+  const policyDir = mkdtempSync(join(tmpdir(), "mcp-telemetry-policy-"));
+  const policyFile = join(policyDir, "policy.json");
+  const before = writePolicy(policyFile);
+  const defaultFile = join(home, ".mcp-cleaner", defaultPolicyName);
+  mkdirSync(join(home, ".mcp-cleaner"), { recursive: true });
+  writeFileSync(
+    defaultFile,
+    JSON.stringify({
+      version: 2,
+      server: "mcp-telemetry-replay",
+      prune: [],
+      keep: [{ tool: "other", path: "$.kept", reason: "manual" }],
+      views: [],
+      evidence: [{ tool: "other", path: "$.old", sessions: 1, misses: 0, bytes: 4 }],
+    }),
+  );
+
+  await withReplayClient(home, ["--mode=shaper", `--policy=${policyFile}`], async (client) => {
+    await client.callTool({ name: "get_pr", arguments: { pullNumber: 1 } });
+  });
+
+  assert.equal(readFileSync(policyFile, "utf8"), before);
+  const learned = JSON.parse(readFileSync(defaultFile, "utf8")) as {
+    keep: Array<{ tool: string; path: string; reason: string }>;
+    evidence?: Array<{ tool: string; path: string; sessions: number }>;
+  };
+  assert.deepEqual(learned.keep, [{ tool: "other", path: "$.kept", reason: "manual" }]);
+  assert.ok(
+    learned.evidence?.some(
+      (entry) => entry.tool === "other" && entry.path === "$.old" && entry.sessions === 1,
+    ),
+  );
+  assert.ok(learned.evidence?.some((entry) => entry.tool === "get_pr" && entry.path === "$.number"));
+});
+
+test("--no-learn disables all policy writes", async () => {
+  const home = mkdtempSync(join(tmpdir(), "mcp-telemetry-home-"));
+  const policyDir = mkdtempSync(join(tmpdir(), "mcp-telemetry-policy-"));
+  const policyFile = join(policyDir, "policy.json");
+  const before = writePolicy(policyFile);
+
+  await withReplayClient(home, ["--mode=shaper", "--no-learn", `--policy=${policyFile}`], async (client) => {
+    const result = await client.callTool({ name: "get_pr", arguments: { pullNumber: 1 } });
+    const content = result.content as Array<{ text: string }>;
+    assert.doesNotMatch(content[0]!.text, /"state"/);
+  });
+
+  assert.equal(readFileSync(policyFile, "utf8"), before);
+  assert.equal(existsSync(join(home, ".mcp-cleaner")), false);
+});
+
+test("without --policy, the default policy is still loaded and updated", async () => {
+  const home = mkdtempSync(join(tmpdir(), "mcp-telemetry-home-"));
+  const defaultFile = join(home, ".mcp-cleaner", defaultPolicyName);
+  mkdirSync(join(home, ".mcp-cleaner"), { recursive: true });
+  writeFileSync(
+    defaultFile,
+    JSON.stringify({
+      version: 2,
+      server: "mcp-telemetry-replay",
+      prune: [{ tool: "get_pr", path: "$.state", reason: "never_read" }],
+      keep: [{ tool: "get_pr", path: "$.title", reason: "manual" }],
+      views: [],
+    }),
+  );
+
+  await withReplayClient(home, ["--mode=shaper"], async (client) => {
+    const result = await client.callTool({ name: "get_pr", arguments: { pullNumber: 1 } });
+    const content = result.content as Array<{ text: string }>;
+    assert.doesNotMatch(content[0]!.text, /"state"/);
+  });
+
+  const learned = JSON.parse(readFileSync(defaultFile, "utf8")) as {
+    keep: Array<{ tool: string; path: string; reason: string }>;
+    evidence?: Array<{ tool: string; path: string }>;
+  };
+  assert.deepEqual(learned.keep, [{ tool: "get_pr", path: "$.title", reason: "manual" }]);
+  assert.ok(learned.evidence?.some((entry) => entry.tool === "get_pr" && entry.path === "$.number"));
 });

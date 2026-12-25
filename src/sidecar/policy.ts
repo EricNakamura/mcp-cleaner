@@ -1,6 +1,8 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { createLockOwner, releaseFileLock, tryAcquireFileLock } from "./file-lock.ts";
 import type { Policy, PruneRule } from "./shaper.ts";
+import { parseViews } from "./views.ts";
 
 /** A learned rule needs this many clean sessions before it is allowed to prune. */
 export const MIN_SESSIONS = 2;
@@ -14,13 +16,40 @@ export const STATIC_RULES: PruneRule[] = [
   { tool: "tools/list", path: "$.._links", reason: "static" },
 ];
 
+const LOCK_RETRY_MS = 25;
+const LOCK_RETRIES = 200;
+
+function sleepSync(ms: number): void {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+}
+
+/** Serializes policy file access with a sibling `.lock`; always releases on error. */
+function withPolicyLock<T>(file: string, fn: () => T): T {
+  const lockFile = `${file}.lock`;
+  const owner = createLockOwner();
+  let acquired = false;
+  for (let attempt = 0; attempt <= LOCK_RETRIES; attempt++) {
+    if (tryAcquireFileLock(lockFile, owner)) {
+      acquired = true;
+      break;
+    }
+    if (attempt < LOCK_RETRIES) sleepSync(LOCK_RETRY_MS);
+  }
+  if (!acquired) throw new Error(`policy: timed out waiting for lock ${lockFile}`);
+  try {
+    return fn();
+  } finally {
+    releaseFileLock(lockFile, owner);
+  }
+}
+
 export function emptyPolicy(server: string): Policy {
   return { version: 2, server, prune: [...STATIC_RULES], keep: [], views: [], evidence: [] };
 }
 
 /** Seeds the static rules into older policy files that predate them. */
 export function loadPolicy(file: string): Policy {
-  const raw = JSON.parse(readFileSync(file, "utf8")) as Partial<Policy>;
+  const raw = JSON.parse(readFileSync(file, "utf8")) as Partial<Policy> & { views?: unknown };
   if (!Array.isArray(raw.prune)) throw new Error(`policy: ${file} has no "prune" array`);
   const prune = [...raw.prune];
   for (const rule of STATIC_RULES) {
@@ -31,17 +60,33 @@ export function loadPolicy(file: string): Policy {
     server: raw.server ?? "",
     prune,
     keep: raw.keep ?? [],
-    views: raw.views ?? [],
+    views: parseViews(raw.views),
     evidence: raw.evidence ?? [],
   };
 }
 
-/** Writes through a temp file so a crash mid-write cannot corrupt the policy. */
-export function savePolicy(file: string, policy: Policy): void {
+function writePolicy(file: string, policy: Policy): void {
   mkdirSync(dirname(file), { recursive: true });
-  const tmp = `${file}.tmp`;
+  const tmp = `${file}.${process.pid}.tmp`;
   writeFileSync(tmp, `${JSON.stringify(policy, null, 2)}\n`);
   renameSync(tmp, file);
+}
+
+/** Writes through a temp file so a crash mid-write cannot corrupt the policy. */
+export function savePolicy(file: string, policy: Policy): void {
+  withPolicyLock(file, () => writePolicy(file, policy));
+}
+
+/**
+ * Serializes the whole read-modify-write under the file lock so a concurrent
+ * session reads the latest policy instead of overwriting the other's evidence.
+ */
+export function updatePolicy(file: string, update: (base: Policy | undefined) => Policy): Policy {
+  return withPolicyLock(file, () => {
+    const next = update(policyExists(file) ? loadPolicy(file) : undefined);
+    writePolicy(file, next);
+    return next;
+  });
 }
 
 /** `~/.mcp-cleaner/<server>.json`, keyed by the server's own name. */

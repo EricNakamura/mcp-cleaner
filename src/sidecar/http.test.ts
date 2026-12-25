@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -10,6 +11,7 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import { oauthStorageFile } from "./oauth.ts";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const cli = join(root, "src/cli.ts");
@@ -223,9 +225,19 @@ test("shapes a Streamable HTTP upstream and answers expand_handle locally", asyn
   }
 });
 
-async function startOAuthMcpServer() {
+type OAuthServerOptions = {
+  /** null = server advertises no scopes in either metadata document. */
+  scopesSupported?: string[] | null;
+  requirePreRegistered?: { clientId: string; clientSecret?: string };
+};
+
+async function startOAuthMcpServer(options: OAuthServerOptions = {}) {
   let base = "";
+  const scopes = options.scopesSupported === undefined ? ["read", "offline_access"] : options.scopesSupported;
+  const scopeField = scopes ? { scopes_supported: scopes } : {};
   let authorizeScope: string | null = null;
+  let codeChallenge = "";
+  let lastClientId = "";
   let registrationRedirects: string[] = [];
   let registrations = 0;
   let refreshes = 0;
@@ -264,10 +276,10 @@ async function startOAuthMcpServer() {
     };
 
     if (req.method === "GET" && url.pathname === "/.well-known/oauth-protected-resource") {
-      return json(200, { resource: `${base}/mcp`, authorization_servers: [base] });
+      return json(200, { resource: `${base}/mcp`, authorization_servers: [base], ...scopeField });
     }
     if (req.method === "GET" && url.pathname === "/.well-known/oauth-protected-resource-sse") {
-      return json(200, { resource: `${base}/sse`, authorization_servers: [base] });
+      return json(200, { resource: `${base}/sse`, authorization_servers: [base], ...scopeField });
     }
     if (
       req.method === "GET" &&
@@ -278,20 +290,28 @@ async function startOAuthMcpServer() {
         authorization_endpoint: `${base}/authorize`,
         token_endpoint: `${base}/token`,
         registration_endpoint: `${base}/register`,
+        ...scopeField,
         response_types_supported: ["code"],
         grant_types_supported: ["authorization_code", "refresh_token"],
         code_challenge_methods_supported: ["S256"],
-        token_endpoint_auth_methods_supported: ["none"],
+        token_endpoint_auth_methods_supported: ["client_secret_basic", "client_secret_post", "none"],
       });
     }
     if (req.method === "POST" && url.pathname === "/register") {
       const body = JSON.parse(await readBody(req)) as { redirect_uris?: string[] };
       registrationRedirects = body.redirect_uris ?? [];
       registrations += 1;
+      if (options.requirePreRegistered) {
+        return json(400, {
+          error: "invalid_client_metadata",
+          error_description: "este servidor exige cliente OAuth pré-registrado",
+        });
+      }
       return json(201, { ...body, client_id: "test-client", client_id_issued_at: 1 });
     }
     if (req.method === "GET" && url.pathname === "/authorize") {
       authorizeScope = url.searchParams.get("scope");
+      codeChallenge = url.searchParams.get("code_challenge") ?? "";
       const redirectUri = url.searchParams.get("redirect_uri") ?? "";
       const state = url.searchParams.get("state") ?? "";
       const target = new URL(redirectUri);
@@ -303,13 +323,33 @@ async function startOAuthMcpServer() {
     }
     if (req.method === "POST" && url.pathname === "/token") {
       const form = new URLSearchParams(await readBody(req));
+      let clientId = form.get("client_id");
+      let clientSecret = form.get("client_secret");
+      const basic = /^Basic\s+(.+)$/i.exec(req.headers.authorization ?? "");
+      if (basic) {
+        const decoded = Buffer.from(basic[1]!, "base64").toString("utf8");
+        const separator = decoded.indexOf(":");
+        if (separator >= 0) {
+          clientId = decoded.slice(0, separator);
+          clientSecret = decoded.slice(separator + 1);
+        }
+      }
+      lastClientId = clientId ?? "";
+      if (!clientId) return json(400, { error: "invalid_client" });
+      if (options.requirePreRegistered) {
+        const expected = options.requirePreRegistered;
+        const secretMatches = expected.clientSecret ? clientSecret === expected.clientSecret : !clientSecret;
+        if (clientId !== expected.clientId || !secretMatches) {
+          return json(401, { error: "invalid_client" });
+        }
+      }
       if (form.get("grant_type") === "refresh_token") {
         refreshes += 1;
         if (failRefreshRemaining > 0) {
           failRefreshRemaining -= 1;
           return json(400, { error: "invalid_grant" });
         }
-        if (failRefresh || form.get("refresh_token") !== currentRefresh || !form.get("client_id")) {
+        if (failRefresh || form.get("refresh_token") !== currentRefresh) {
           return json(400, { error: "invalid_grant" });
         }
         return json(200, issueTokens());
@@ -317,6 +357,8 @@ async function startOAuthMcpServer() {
       if (form.get("grant_type") !== "authorization_code" || form.get("code") !== "test-code" || !form.get("code_verifier")) {
         return json(400, { error: "invalid_grant" });
       }
+      const challenge = createHash("sha256").update(form.get("code_verifier")!).digest("base64url");
+      if (!codeChallenge || challenge !== codeChallenge) return json(400, { error: "invalid_grant" });
       failRefresh = false;
       return json(200, issueTokens());
     }
@@ -411,6 +453,7 @@ async function startOAuthMcpServer() {
       registrationRedirects,
       registrations,
       refreshes,
+      lastClientId,
       slow: { started: slowStarted, cancelled: slowCancelled },
     }),
     revokeAccess() {
@@ -426,11 +469,22 @@ async function startOAuthMcpServer() {
   };
 }
 
-async function connectWithOAuth(remoteArgs: string[], home: string) {
+function oauthEnv(home: string, extra: Record<string, string> = {}): Record<string, string> {
+  const merged: NodeJS.ProcessEnv = { ...process.env, HOME: home, MCP_CLEANER_NO_BROWSER: "1", ...extra };
+  const env: Record<string, string> = {};
+  for (const [key, value] of Object.entries(merged)) {
+    if (value === undefined) continue;
+    if (!(key in extra) && (key === "MCP_CLEANER_OAUTH_CLIENT_ID" || key === "MCP_CLEANER_OAUTH_CLIENT_SECRET")) continue;
+    env[key] = value;
+  }
+  return env;
+}
+
+async function connectWithOAuth(remoteArgs: string[], home: string, envExtra: Record<string, string> = {}) {
   const transport = new StdioClientTransport({
     command: process.execPath,
     args: [cli, "sidecar", "--mode=shaper", "--no-learn", `--policy=${policyFile()}`, ...remoteArgs],
-    env: { ...process.env, HOME: home, MCP_CLEANER_NO_BROWSER: "1" },
+    env: oauthEnv(home, envExtra),
     stderr: "pipe",
   });
   let err = "";
@@ -499,15 +553,163 @@ test("logs in through OAuth, retries the request, and reuses saved tokens", asyn
   }
 });
 
-function spawnOAuthSidecar(url: string, home: string) {
-  const child = spawn(process.execPath, [cli, "sidecar", "--mode=shaper", "--no-learn", "--url", url, "--oauth"], {
-    env: { ...process.env, HOME: home, MCP_CLEANER_NO_BROWSER: "1" },
-    stdio: ["pipe", "pipe", "pipe"],
+test("pre-registered OAuth client from env wins over saved DCR and refreshes without DCR", async () => {
+  const server = await startOAuthMcpServer({
+    requirePreRegistered: { clientId: "pre-client", clientSecret: "pre-secret" },
   });
+  const home = mkdtempSync(join(tmpdir(), "mcp-cleaner-oauth-pre-"));
+  const storageFile = oauthStorageFile(server.url, home);
+  mkdirSync(join(home, ".mcp-cleaner", "oauth"), { recursive: true });
+  writeFileSync(
+    storageFile,
+    JSON.stringify({
+      clientInformation: {
+        client_id: "stale-dcr",
+        client_secret: "stale-secret",
+        redirect_uris: ["http://127.0.0.1:1/callback"],
+      },
+    }),
+  );
+  const env = { MCP_CLEANER_OAUTH_CLIENT_ID: "pre-client", MCP_CLEANER_OAUTH_CLIENT_SECRET: "pre-secret" };
+  try {
+    const first = await connectWithOAuth(["--url", server.url, "--oauth"], home, env);
+    try {
+      assert.equal(first.sawAuthUrl(), true);
+      await assertShaped(first.client);
+      assert.equal(server.stats().registrations, 0);
+      assert.equal(server.stats().lastClientId, "pre-client");
+      assert.equal(server.stats().authorizeScope, "read offline_access");
+
+      server.revokeAccess();
+      const tools = await first.client.listTools();
+      assert.ok(tools.tools.some((tool) => tool.name === "expand_handle"));
+      assert.equal(server.stats().refreshes, 1);
+      assert.equal(server.stats().registrations, 0);
+      assert.equal(server.stats().lastClientId, "pre-client");
+      const saved = readFileSync(storageFile, "utf8");
+      assert.equal(saved.includes("pre-secret"), false);
+      assert.equal(saved.includes("stale-secret"), false);
+    } finally {
+      await first.client.close();
+    }
+  } finally {
+    await server.close();
+  }
+});
+
+test("pre-registered public OAuth client works with only client_id", async () => {
+  const server = await startOAuthMcpServer({ requirePreRegistered: { clientId: "public-client" } });
+  const home = mkdtempSync(join(tmpdir(), "mcp-cleaner-oauth-public-"));
+  try {
+    const session = await connectWithOAuth(["--url", server.url, "--oauth"], home, {
+      MCP_CLEANER_OAUTH_CLIENT_ID: "public-client",
+    });
+    try {
+      assert.equal(session.sawAuthUrl(), true);
+      await assertShaped(session.client);
+      assert.equal(server.stats().registrations, 0);
+      assert.equal(server.stats().lastClientId, "public-client");
+    } finally {
+      await session.client.close();
+    }
+  } finally {
+    await server.close();
+  }
+});
+
+test("pre-registered OAuth server without env client fails with a clear configuration error", async () => {
+  const server = await startOAuthMcpServer({
+    requirePreRegistered: { clientId: "pre-client", clientSecret: "pre-secret" },
+  });
+  const home = mkdtempSync(join(tmpdir(), "mcp-cleaner-oauth-nopre-"));
+  const sidecar = spawnOAuthSidecar(server.url, home);
+  try {
+    sidecar.initialize();
+    await sidecar.response(1);
+    assert.equal(sidecar.authUrls().length, 0);
+    assert.match(sidecar.stderr(), /MCP_CLEANER_OAUTH_CLIENT_ID/);
+    assert.equal(server.stats().registrations, 1);
+  } finally {
+    sidecar.child.kill();
+    await server.close();
+  }
+});
+
+test("OAuth client secret without client id fails explicitly", async () => {
+  const home = mkdtempSync(join(tmpdir(), "mcp-cleaner-oauth-orphan-"));
+  const sidecar = spawnOAuthSidecar("https://example.com/mcp", home, [], {
+    MCP_CLEANER_OAUTH_CLIENT_SECRET: "orphan-secret",
+  });
+  try {
+    const code = await sidecar.closed;
+    assert.notEqual(code, 0);
+    assert.match(sidecar.stderr(), /MCP_CLEANER_OAUTH_CLIENT_ID/);
+    assert.equal(sidecar.authUrls().length, 0);
+  } finally {
+    sidecar.child.kill();
+  }
+});
+
+test("OAuth without announced scopes fails before the browser and --oauth-scope enables login", async () => {
+  const server = await startOAuthMcpServer({ scopesSupported: null });
+  const home = mkdtempSync(join(tmpdir(), "mcp-cleaner-oauth-noscope-"));
+  const sidecar = spawnOAuthSidecar(server.url, home);
+  try {
+    sidecar.initialize();
+    await sidecar.response(1);
+    assert.equal(sidecar.authUrls().length, 0);
+    assert.equal(sidecar.stderr().includes("Abra esta URL"), false);
+    assert.match(sidecar.stderr(), /--oauth-scope/);
+
+    sidecar.child.kill();
+    await sidecar.closed;
+    const scopedHome = mkdtempSync(join(tmpdir(), "mcp-cleaner-oauth-scoped-"));
+    const session = await connectWithOAuth(["--url", server.url, "--oauth", "--oauth-scope", "read"], scopedHome);
+    try {
+      assert.equal(session.sawAuthUrl(), true);
+      assert.equal(server.stats().authorizeScope, "read");
+      await assertShaped(session.client);
+    } finally {
+      await session.client.close();
+    }
+  } finally {
+    sidecar.child.kill();
+    await server.close();
+  }
+});
+
+test("--oauth-scope overrides scopes announced by the server", async () => {
+  const server = await startOAuthMcpServer();
+  const home = mkdtempSync(join(tmpdir(), "mcp-cleaner-oauth-override-"));
+  try {
+    const session = await connectWithOAuth(["--url", server.url, "--oauth", "--oauth-scope", "read"], home);
+    try {
+      assert.equal(session.sawAuthUrl(), true);
+      assert.equal(server.stats().authorizeScope, "read");
+    } finally {
+      await session.client.close();
+    }
+  } finally {
+    await server.close();
+  }
+});
+
+function spawnOAuthSidecar(
+  url: string,
+  home: string,
+  extraArgs: string[] = [],
+  envExtra: Record<string, string> = {},
+) {
+  const child = spawn(
+    process.execPath,
+    [cli, "sidecar", "--mode=shaper", "--no-learn", "--url", url, "--oauth", ...extraArgs],
+    { env: oauthEnv(home, envExtra), stdio: ["pipe", "pipe", "pipe"] },
+  );
   let stderr = "";
   let stdout = "";
   child.stderr.on("data", (chunk: Buffer) => (stderr += chunk.toString()));
   child.stdout.on("data", (chunk: Buffer) => (stdout += chunk.toString()));
+  const closed = new Promise<number | null>((resolveClose) => child.on("close", (code) => resolveClose(code)));
   const waitFor = async (read: () => string | undefined): Promise<string> => {
     const deadline = Date.now() + 5000;
     for (;;) {
@@ -521,6 +723,7 @@ function spawnOAuthSidecar(url: string, home: string) {
     [...stderr.matchAll(/Abra esta URL no navegador:\s*\n\s*(\S+)/g)].map((match) => match[1]!);
   return {
     child,
+    closed,
     stderr: () => stderr,
     authUrls,
     initialize() {

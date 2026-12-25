@@ -14,10 +14,10 @@ const fixtures = join(root, "fixtures/_selftest");
 
 type Run = { calls: string; report: string; spans: string };
 
-function run(out: string): Run {
+function runAt(scenarioPath: string, fixturesDir: string, out: string, extra: string[] = []): Run {
   execFileSync(
     process.execPath,
-    [cli, "lab", "run", `--scenario=${scenario}`, `--replay=${fixtures}`, `--out=${out}`],
+    [cli, "lab", "run", `--scenario=${scenarioPath}`, `--replay=${fixturesDir}`, `--out=${out}`, ...extra],
     { cwd: root, encoding: "utf8" },
   );
   return {
@@ -25,6 +25,10 @@ function run(out: string): Run {
     report: readFileSync(join(out, "report.json"), "utf8"),
     spans: readFileSync(join(out, "spans.jsonl"), "utf8"),
   };
+}
+
+function run(out: string): Run {
+  return runAt(scenario, fixtures, out);
 }
 
 function learn(traces: string, out: string): string {
@@ -99,6 +103,34 @@ test("spans come from a fixed counter, not the clock", () => {
   assert.equal(rows[0].trace_id, sha("selftest_pr_triage").slice(0, 32));
   assert.ok(rows.every((row) => row.parent_span_id === null));
   assert.ok(rows.every((row) => row.direction === "downstream" && row.status === "ok"));
+});
+
+test("two shaper runs of the view scenario are byte-identical with one round-trip", () => {
+  const base = mkdtempSync(join(tmpdir(), "mcp-telemetry-view-det-"));
+  const viewScenario = join(root, "scenarios/github_pr_view.json");
+  const viewFixtures = join(root, "fixtures/github/github_pr_triage");
+  const policy = join(root, "policy/github.json");
+  const first = runAt(viewScenario, viewFixtures, join(base, "a"), [`--policy=${policy}`]);
+  const second = runAt(viewScenario, viewFixtures, join(base, "b"), [`--policy=${policy}`]);
+
+  assert.equal(sha(first.report), sha(second.report));
+  assert.equal(sha(first.calls), sha(second.calls));
+  assert.equal(sha(first.spans), sha(second.spans));
+
+  const report = JSON.parse(first.report);
+  assert.equal(report.scenario, "github_pr_view");
+  assert.equal(report.mode, "shaper");
+  assert.equal(report.steps, 1);
+  assert.deepEqual(report.integrity, { failed: [], passed: true });
+  assert.ok(report.tokens_snowball <= 35049);
+
+  const rows = first.spans
+    .trim()
+    .split("\n")
+    .map((line) => JSON.parse(line));
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].tool, "view_github_pr_triage");
+  assert.equal(rows[0].status, "ok");
 });
 
 test("learn twice over the same traces is byte-identical", () => {

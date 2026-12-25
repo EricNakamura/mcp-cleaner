@@ -41,7 +41,13 @@ export class HandleStore {
 
   /** Which tool produced this handle: a miss is evidence about that tool's path. */
   toolOf(id: string): string | undefined {
-    return this.entries.get(id)?.tool;
+    const entry = this.entries.get(id);
+    if (!entry) return undefined;
+    if (Date.now() - entry.usedAt > this.ttlMs) {
+      this.drop(id);
+      return undefined;
+    }
+    return entry.tool;
   }
 
   /** Escape hatch for debugging and tests: the most recent payload, whatever its id. */
