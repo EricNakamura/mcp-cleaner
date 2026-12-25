@@ -1,0 +1,12 @@
+{
+  "scenario_id": "github_pr_view",
+  "server": "github",
+  "steps": [
+    {
+      "id": "view",
+      "tool": "view_github_pr_triage",
+      "arguments": {},
+      "assert_paths_exist": ["$[*].number", "$[*].title", "$[*].user.login", "$[*].filename", "$[*].status"]
+    }
+  ]
+}
