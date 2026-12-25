@@ -30,6 +30,17 @@ Modelo `openrouter/deepseek/deepseek-v4.1-flash-1214`, custo total das sessões 
 
 Integridade 3/3 e zero alucinações em todos os modos. O Code Mode do OpenCode já busca tools sob demanda; o ganho sobre catálogo e ícones aparece no host `api`, que envia o catálogo verbatim.
 
+### Teste real no Dokploy MCP (604 tools, orçamento US$ 1)
+
+Servidor real `dokploy-mcp` com 604 tools (319.153 B de catálogo, sem `icons`/`_links`), tarefa read-only de resumo de um compose, 3 execuções por modo, gasto total US$ 0,0108.
+
+| modo | tokens (mediana) | custo (mediana) | round-trips | `expand_handle` | sucesso |
+|---|---:|---:|---:|---:|---:|
+| baseline | 41.964 | US$ 0,001549 | 4 | 0 | 3/3 |
+| shaper | 75.425 (+79,7%) | US$ 0,001606 (+3,7%) | 18 | 14 | 3/3 |
+
+Respostas corretas 3/3 e zero alucinações nos dois modos. **Resultado negativo:** a política aprendida em 2 sessões podou 180 caminhos, incluindo campos usados só na resposta final (nomes, repositório, branch, host, `deploymentId`); o agente recuperou via `expand_handle`, mas as chamadas extras custaram mais tokens do que a poda economizou. As regras estáticas não cortaram o catálogo porque ele não tem `icons`/`_links`.
+
 ## Instalação e primeiro uso
 
 Requer **Node 22+**.
@@ -70,6 +81,7 @@ mcp-cleaner new meu-remoto --url https://exemplo.com/mcp --oauth  # adiciona um 
 - **Fail-open:** política ilegível ou erro local → aviso no stderr e tráfego intacto. O sidecar não valida schema nem conserta upstream malformado.
 - **Ícones fora é o padrão** (ganho em LLM, regressão em host gráfico): use `--keep-icons` para preservar `$..icons`.
 - **Views são manuais** (sem síntese automática), só read-only, só no shaper, e entram no catálogo de toda sessão da política.
+- **Aprendizado por argumentos:** só marca como quente o valor que vira argumento de outra chamada; campos usados apenas na resposta final podem ser podados após 2 sessões e recuperados via `expand_handle` — em tarefas read-only isso pode custar mais tokens do que economiza (ver teste Dokploy acima).
 - O `gain` é uma estimativa local all-time; sessões anormais podem não ser registradas.
 
 ## Configuração avançada
