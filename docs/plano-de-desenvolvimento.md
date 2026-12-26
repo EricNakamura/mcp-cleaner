@@ -34,11 +34,11 @@ como registro.
 | Fase | Status | Milestone | Entrega | Gate | Doc |
 |---|---|---|---|---|---|
 | M0–M2b | ✅ concluído | M0–M2b | fio, raio-X, shaper, handles | ver `AGENTS.md` | [`AGENTS.md`](../AGENTS.md#ordem) |
-| Fase 1 — Views | ✅ concluído | M3 | View Tool declarada executa fan-out + join em 1 chamada | K 4→1, integridade verde, `tokens_snowball` 12.552 ≤ 35.049, determinismo verde | [01-views.md](fases/01-views.md) |
+| Fase 1 — Views | ✅ concluído | M3 | View Tool declarada executa fan-out + join em 1 chamada | K 4→1, integridade verde, `tokens_snowball` 12.608 ≤ 35.049, determinismo verde | [01-views.md](fases/01-views.md) |
 | Fase 2 — Lacunas de produto | ✅ concluído | pendências do M2b e dos Limites | ícone opcional, recalibração de miss, OAuth com cliente pré-registrado | um gate por item + suíte verde | [02-lacunas-de-produto.md](fases/02-lacunas-de-produto.md) |
 | Fase 3 — LLM real | ✅ concluído | M4 | harness repo-only `lab llm` (OpenCode CLI + OpenRouter; API direta como alternativa), baseline vs shaper/View, tokens/custo reais, relatório A/B determinístico e testes com fake `opencode`/mock HTTP | A/B real: `shaper` −38,66% tokens/−18,00% custo; `view` −34,29%/−41,44%; 3/3 sucesso/integridade; 0 alucinações; n8n validou (`verdict: aprovado`) | [03-llm-real.md](fases/03-llm-real.md) |
 | Fase 4 — Telemetria | 🚧 em curso | — | coletor opt-in seguro (VPS/Dokploy) + cliente anônimo fora do caminho crítico | gate automatizado verde (opt-in/off sem rede; whitelist estrita; testes de abuso; determinismo); smoke TLS/deploy pendente | [04-telemetria.md](fases/04-telemetria.md) |
-| Fase 5 — Gain | ✅ concluído | — | `mcp-cleaner gain`: ganhos estimados locais por servidor, sem UI nem telemetria | `230.860 → 35.229` (84,74%, K=4, sessões=1) batendo com o lab; só shaper; `gain.json` sem payload; reset/estado vazio; concorrência; determinismo | [05-gain.md](fases/05-gain.md) |
+| Fase 5 — Gain | ✅ concluído | — | `mcp-cleaner gain`: ganhos estimados locais por servidor, sem UI nem telemetria | `230.860 → 35.453` (84,64%, K=4, sessões=1) batendo com o lab; só shaper; `gain.json` sem payload; reset/estado vazio; concorrência; determinismo | [05-gain.md](fases/05-gain.md) |
 
 ## Regras
 

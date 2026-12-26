@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import type { SessionDigest } from "../lineage/digest.ts";
 import { applySession } from "./learn.ts";
+import { loadPolicy } from "./policy.ts";
 import type { Policy } from "./shaper.ts";
 
 const policy = (keep: unknown[]): Policy => ({
@@ -65,7 +67,7 @@ test("is deterministic for the same policy and session", () => {
   assert.equal(JSON.stringify(first), JSON.stringify(second));
 });
 
-test("a miss moves only the exact (tool, path) from prune to keep with evidence", () => {
+test("a miss blocks overlapping ancestor, exact and descendant rules but not siblings or other tools", () => {
   const input: Policy = {
     version: 2,
     server: "srv",
@@ -91,11 +93,10 @@ test("a miss moves only the exact (tool, path) from prune to keep with evidence"
   });
 
   assert.deepEqual(result.prune, [
-    { tool: "get", path: "$[*].body", reason: "never_read" },
     { tool: "get", path: "$[*].body.extra", reason: "never_read" },
-    { tool: "get", path: "$[*].body.text.deep", reason: "never_read" },
     { tool: "other", path: "$[*].body.text", reason: "never_read" },
     { tool: "tools/list", path: "$.._links", reason: "static" },
+    { tool: "tools/list", path: "$..$schema", reason: "static" },
     { tool: "tools/list", path: "$..icons", reason: "static" },
   ]);
   assert.deepEqual(result.keep, [
@@ -208,9 +209,177 @@ test("tools/list misses never recalibrate or change its static rules", () => {
     result.prune.filter((rule) => rule.tool === "tools/list"),
     [
       { tool: "tools/list", path: "$.._links", reason: "static" },
+      { tool: "tools/list", path: "$..$schema", reason: "static" },
       { tool: "tools/list", path: "$..icons", reason: "static" },
     ],
   );
   assert.equal(result.keep.some((entry) => (entry as { tool?: string }).tool === "tools/list"), false);
   assert.deepEqual(result.evidence, [{ tool: "tools/list", path: "$..icons", sessions: 2, misses: 0, bytes: 100 }]);
+});
+
+const onePathSession = (path: string, bytes: number): SessionDigest => ({
+  server: "srv",
+  calls: [
+    {
+      tool: "get",
+      argKeys: [],
+      paths: [{ path, bytes, count: 1, nulls: 0, empties: 0, values: ["v"] }],
+    },
+  ],
+  misses: [],
+});
+
+test("learned rules require at least 300 bytes of evidence", () => {
+  const small = applySession(
+    applySession(policy([]), onePathSession("$.small", 299)),
+    onePathSession("$.small", 299),
+  );
+  assert.equal(small.prune.some((rule) => rule.tool === "get" && rule.path === "$.small"), false);
+
+  const large = applySession(
+    applySession(policy([]), onePathSession("$.large", 300)),
+    onePathSession("$.large", 300),
+  );
+  assert.deepEqual(
+    large.prune.find((rule) => rule.tool === "get" && rule.path === "$.large"),
+    { tool: "get", path: "$.large", reason: "never_read", bytes: 300 },
+  );
+});
+
+test("evidence bytes keep the max across sessions", () => {
+  const first = applySession(policy([]), onePathSession("$.x", 400));
+  const second = applySession(first, onePathSession("$.x", 10));
+  assert.equal(second.evidence?.find((entry) => entry.tool === "get" && entry.path === "$.x")?.bytes, 400);
+  assert.deepEqual(
+    second.prune.find((rule) => rule.tool === "get" && rule.path === "$.x"),
+    { tool: "get", path: "$.x", reason: "never_read", bytes: 400 },
+  );
+
+  const third = applySession(second, onePathSession("$.x", 500));
+  assert.equal(third.evidence?.find((entry) => entry.tool === "get" && entry.path === "$.x")?.bytes, 500);
+});
+
+test("all-empty or all-null paths are not learned as new rules", () => {
+  const session: SessionDigest = {
+    server: "srv",
+    calls: [
+      {
+        tool: "get",
+        argKeys: [],
+        paths: [
+          {
+            path: "$.data[*].environments[*].compose",
+            bytes: 400,
+            count: 3,
+            nulls: 0,
+            empties: 3,
+            values: ["v1"],
+          },
+          {
+            path: "$.data[*].environments[*].labels",
+            bytes: 400,
+            count: 2,
+            nulls: 2,
+            empties: 0,
+            values: ["v2"],
+          },
+          {
+            path: "$.data[*].environments[*].name",
+            bytes: 400,
+            count: 2,
+            nulls: 0,
+            empties: 0,
+            values: ["v3"],
+          },
+        ],
+      },
+    ],
+    misses: [],
+  };
+
+  const result = applySession(applySession(policy([]), session), session);
+
+  assert.equal(
+    result.prune.some((rule) => rule.tool === "get" && rule.path === "$.data[*].environments[*].compose"),
+    false,
+  );
+  assert.equal(
+    result.prune.some((rule) => rule.tool === "get" && rule.path === "$.data[*].environments[*].labels"),
+    false,
+  );
+  assert.equal(
+    result.prune.some((rule) => rule.tool === "get" && rule.path === "$.data[*].environments[*].name"),
+    true,
+  );
+});
+
+test("a container path with descendant evidence is never added as a new rule", () => {
+  const session: SessionDigest = {
+    server: "srv",
+    calls: [
+      {
+        tool: "get",
+        argKeys: [],
+        paths: [
+          { path: "$.data", bytes: 400, count: 1, nulls: 0, empties: 0, values: ["v1"] },
+          { path: "$.data.compose", bytes: 400, count: 1, nulls: 0, empties: 0, values: ["v2"] },
+        ],
+      },
+    ],
+    misses: [],
+  };
+
+  const result = applySession(applySession(policy([]), session), session);
+
+  assert.equal(result.prune.some((rule) => rule.tool === "get" && rule.path === "$.data"), false);
+  assert.equal(result.prune.some((rule) => rule.tool === "get" && rule.path === "$.data.compose"), true);
+});
+
+test("descendant evidence drops an existing container prune rule", () => {
+  const input: Policy = {
+    ...policy([]),
+    prune: [{ tool: "get", path: "$.data", reason: "never_read" }],
+    evidence: [
+      { tool: "get", path: "$.data", sessions: 2, misses: 0, bytes: 400 },
+      { tool: "get", path: "$.data.compose", sessions: 2, misses: 0, bytes: 400 },
+    ],
+  };
+
+  const result = applySession(input, { server: "srv", calls: [], misses: [] });
+
+  assert.equal(result.prune.some((rule) => rule.tool === "get" && rule.path === "$.data"), false);
+  assert.deepEqual(
+    result.prune.find((rule) => rule.tool === "get" && rule.path === "$.data.compose"),
+    { tool: "get", path: "$.data.compose", reason: "never_read", bytes: 400 },
+  );
+});
+
+test("a keep child blocks an existing ancestor rule and prevents a new ancestor rule", () => {
+  const manual = { tool: "get", path: "$[*].body.text", reason: "manual" };
+
+  const existing = applySession(
+    {
+      ...policy([manual]),
+      prune: [{ tool: "get", path: "$[*].body", reason: "never_read" }],
+    },
+    { server: "srv", calls: [], misses: [] },
+  );
+  assert.equal(existing.prune.some((rule) => rule.tool === "get" && rule.path === "$[*].body"), false);
+
+  const session = onePathSession("$[*].body", 400);
+  const learned = applySession(applySession(policy([manual]), session), session);
+  assert.equal(learned.prune.some((rule) => rule.tool === "get" && rule.path === "$[*].body"), false);
+  assert.ok(learned.keep.some((entry) => (entry as { path?: string }).path === "$[*].body.text"));
+});
+
+test("github policy expectations survive an empty session", () => {
+  const github = loadPolicy(fileURLToPath(new URL("../../policy/github.json", import.meta.url)));
+  const before = github.prune.filter((rule) => rule.tool !== "tools/list");
+  const result = applySession(github, { server: "github", calls: [], misses: [] });
+
+  assert.deepEqual(
+    result.prune.filter((rule) => rule.tool !== "tools/list"),
+    before,
+  );
+  assert.deepEqual(result.keep, github.keep);
 });

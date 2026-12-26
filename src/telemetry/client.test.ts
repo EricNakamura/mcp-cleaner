@@ -575,7 +575,7 @@ test("enabled telemetry sends one strict whitelist batch per session and registe
     mode: "shaper",
     sessions: 1,
     calls: 4,
-    tokens_saved: 195631,
+    tokens_saved: 195407,
     pruned_bytes: 167341,
     pruned_fields: 291,
     expand_calls: 0,

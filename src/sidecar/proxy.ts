@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { appendFileSync, writeFileSync } from "node:fs";
+import { JSONPath } from "jsonpath-plus";
 import { SSEClientTransport } from "@modelcontextprotocol/sdk/client/sse.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { UnauthorizedError } from "@modelcontextprotocol/sdk/client/auth.js";
@@ -15,6 +16,7 @@ import { digestCall } from "../lineage/digest.ts";
 import type { SessionDigest } from "../lineage/digest.ts";
 import { normalizePath } from "../lineage/paths.ts";
 import { EXPAND_TOOL, HandleStore, expand, omissionNotice } from "./handles.ts";
+import { canonicalMatchPath, pathsOverlap } from "./overlap.ts";
 import {
   addGainCall,
   addGainRemoved,
@@ -610,14 +612,60 @@ export function runSidecar(options: {
     if (message.method === "tools/call" && message.params?.name === EXPAND_TOOL.name) {
       const callArgs = message.params.arguments ?? {};
       const handle = typeof callArgs.handle === "string" ? callArgs.handle : "";
-      const tool = store.toolOf(handle === "latest" ? (store.latest() ?? "") : handle);
-      if (tool && tool !== "tools/list" && typeof callArgs.path === "string") {
-        const path = normalizePath(callArgs.path);
-        if (rulesFor(policy, tool).some((rule) => normalizePath(rule.path) === path)) {
-          session.misses.push({ tool, path });
+      const effectiveHandle = handle === "latest" ? (store.latest() ?? "") : handle;
+      const tool = store.toolOf(effectiveHandle);
+      const requestedPaths: string[] = [];
+      if (callArgs.paths !== undefined) {
+        if (Array.isArray(callArgs.paths)) {
+          for (const requested of callArgs.paths) {
+            if (typeof requested === "string") requestedPaths.push(requested);
+          }
+        }
+      } else if (typeof callArgs.path === "string") {
+        requestedPaths.push(callArgs.path);
+      }
+      if (tool && tool !== "tools/list" && requestedPaths.length > 0) {
+        const rules = rulesFor(policy, tool);
+        if (rules.length > 0) {
+          const payloads = store.get(effectiveHandle);
+          if (Array.isArray(payloads)) {
+            const matchPaths = (jsonPath: string): string[] => {
+              const found: string[] = [];
+              for (const payload of payloads) {
+                try {
+                  const matches = JSONPath({
+                    path: jsonPath,
+                    json: payload as object,
+                    resultType: "all",
+                  }) as unknown as Array<{ path?: unknown }>;
+                  for (const match of matches) {
+                    if (typeof match?.path === "string") found.push(canonicalMatchPath(match.path));
+                  }
+                } catch {
+                  // Invalid JSONPath yields no matches.
+                }
+              }
+              return found;
+            };
+            const requested = new Set(requestedPaths.flatMap(matchPaths));
+            if (requested.size > 0) {
+              const recorded = new Set<string>();
+              for (const rule of rules) {
+                const ruleMatches = matchPaths(rule.path);
+                const overlaps = ruleMatches.some((ruleMatch) =>
+                  [...requested].some((wanted) => pathsOverlap(wanted, ruleMatch)),
+                );
+                const path = normalizePath(rule.path);
+                if (overlaps && !recorded.has(path)) {
+                  recorded.add(path);
+                  session.misses.push({ tool, path });
+                }
+              }
+            }
+          }
         }
       }
-      const result = expand(store, callArgs.handle, callArgs.path);
+      const result = expand(store, callArgs.handle, callArgs.path, callArgs.paths);
       if (telemetryActive) {
         telemetryCalls += 1;
         telemetryExpandCalls += 1;
@@ -675,14 +723,26 @@ export function runSidecar(options: {
     if (!entry) return forwardToDownstream(line);
     pending.delete(String(message.id));
 
-    if (entry.tool === "initialize" && message.result !== undefined) {
-      const result = message.result as { protocolVersion?: string; serverInfo?: { name?: string } };
-      if (typeof result.protocolVersion === "string") transport?.setProtocolVersion?.(result.protocolVersion);
-      const info = result.serverInfo;
-      if (info?.name) {
-        session.server = info.name;
+    if ((entry.tool === "initialize" || entry.tool === "server/discover") && message.result !== undefined) {
+      const result = message.result as {
+        protocolVersion?: string;
+        serverInfo?: { name?: string };
+        _meta?: Record<string, unknown>;
+      };
+      if (entry.tool === "initialize" && typeof result.protocolVersion === "string") {
+        transport?.setProtocolVersion?.(result.protocolVersion);
+      }
+      // 2025-era initialize carries serverInfo; 2026-07-28 discover puts it in _meta.
+      const serverInfoMeta = result._meta?.["io.modelcontextprotocol/serverInfo"];
+      const serverName =
+        result.serverInfo?.name ??
+        (serverInfoMeta && typeof serverInfoMeta === "object"
+          ? (serverInfoMeta as { name?: unknown }).name
+          : undefined);
+      if (typeof serverName === "string" && serverName) {
+        session.server = serverName;
         if (!options.policyPath && options.learn !== false) {
-          const file = defaultPolicyPath(info.name);
+          const file = defaultPolicyPath(serverName);
           if (policyExists(file)) {
             try {
               policy = loadPolicy(file);

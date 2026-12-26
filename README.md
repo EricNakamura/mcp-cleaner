@@ -1,45 +1,49 @@
 <p align="center">
-  <img src="./assets/readme/hero.svg" width="100%" alt="mcp-cleaner — sidecar MCP que corta catálogo e respostas e guarda o corte; triagem GitHub de 230.860 para 35.229 tokens (−84,7%)">
+  <img src="./assets/readme/hero.svg" width="100%" alt="mcp-cleaner — sidecar MCP que corta catálogo e respostas e guarda o corte; triagem GitHub de 230.860 para 35.453 tokens (−84,6%)">
 </p>
 
 Sidecar MCP local que **corta o catálogo e as respostas dos seus servidores MCP** e guarda o que cortou em memória para o agente recuperar com `expand_handle` quando precisar. A política é aprendida das suas próprias sessões, sem LLM no caminho crítico e com saída determinística.
 
 ## Prova
 
-### Triagem GitHub (`github_pr_triage`, fixtures reais do `github-mcp-server`)
+### 1. Triagem GitHub determinística (`github_pr_triage`, fixtures reais do `github-mcp-server`)
 
 | | passthrough | com mcp-cleaner |
 |---|---:|---:|
-| tokens acumulados na sessão | 230.860 | **35.229 (−84,7%)** |
-| catálogo (`tools/list`) | 29.894 | 7.068 |
+| tokens acumulados na sessão | 230.860 | **35.453 (−84,6%)** |
+| catálogo (`tools/list`) | 29.894 | 7.124 |
 | tokens de payload | 43.795 | 2.722 |
 | integridade | ✅ | ✅ |
 
-- View `github_pr_view`: resolve a triagem em **1 chamada** (fan-out + join), `12.552` tokens, 5 asserts verdes, zero `expand_handle`.
+- View `github_pr_view`: resolve a triagem em **1 chamada** (fan-out + join), `12.608` tokens, 5 asserts verdes, zero `expand_handle`.
 - Duas execuções idênticas byte a byte (`sha256` igual em `report.json` e `spans.jsonl`).
 
-### A/B com LLM real (OpenCode CLI + OpenRouter, 3 execuções por modo)
+### 2. A/B real com LLM — GitHub (10 runs por modo)
 
-Modelo `openrouter/deepseek/deepseek-v4.1-flash-1214`, custo total das sessões ~US$ 0,031.
+Modelo `openrouter/deepseek/deepseek-v4.1-flash-1214` via OpenCode CLI/OpenRouter; 30 sessões, custo total US$ 0,1368.
 
-| modo | tokens (mediana) | custo (mediana) | sucesso |
-|---|---:|---:|---:|
-| baseline | 94.913 | US$ 0,003906 | 2/3 |
-| shaper | **58.217 (−38,66%)** | **US$ 0,003203 (−18,00%)** | 3/3 |
-| view | 62.367 (−34,29%) | US$ 0,002288 (−41,44%) | 3/3 |
+| modo | sucesso/integridade | alucinações | tokens (mediana) | custo (mediana) | round-trips | expand |
+|---|---:|---:|---:|---:|---:|---:|
+| baseline | 9/10 | 0 | 126.538,5 | US$ 0,005839 | 7,5 | 0 |
+| shaper | **10/10** | 0 | **47.661,5 (−62,33%)** | **US$ 0,003507 (−39,94%)** | 5 | 1 |
+| view | 9/10 | 0 | 60.159,5 (−52,46%) | US$ 0,004231 (−27,54%) | 4 | 3 |
 
-Integridade 3/3 e zero alucinações em todos os modos. O Code Mode do OpenCode já busca tools sob demanda; o ganho sobre catálogo e ícones aparece no host `api`, que envia o catálogo verbatim.
+- Zero alucinações em 30 runs. O `view` falhou o gate por 1 run com resposta válida e completa, mas paths de integridade não capturados pelo parser do OpenCode; o baseline teve 1 run semelhante.
+- `comparison.shaper.gate_passed = true`.
 
-### Teste real no Dokploy MCP (604 tools, orçamento US$ 1)
+### 3. A/B real com LLM — Dokploy MCP (10 runs por modo)
 
-Servidor real `dokploy-mcp` com 604 tools (319.153 B de catálogo, sem `icons`/`_links`), tarefa read-only de resumo de um compose, 3 execuções por modo, gasto total US$ 0,0108.
+Servidor real `dokploy-mcp` com 604 tools, tarefa read-only de resumo de um compose, política aprendida com 6 regras (`≥300B`) + 3 estáticas; 20 sessões, custo total US$ 0,0386.
 
-| modo | tokens (mediana) | custo (mediana) | round-trips | `expand_handle` | sucesso |
-|---|---:|---:|---:|---:|---:|
-| baseline | 41.964 | US$ 0,001549 | 4 | 0 | 3/3 |
-| shaper | 75.425 (+79,7%) | US$ 0,001606 (+3,7%) | 18 | 14 | 3/3 |
+| modo | sucesso/integridade | alucinações | tokens (mediana) | custo (mediana) | round-trips | expand |
+|---|---:|---:|---:|---:|---:|---:|
+| baseline | 10/10 | 0 | 41.730,5 | US$ 0,002183 | 4 | 0 |
+| shaper | **10/10** | 0 | **37.753 (−9,53%)** | **US$ 0,001674 (−23,33%)** | 4 | 0 |
 
-Respostas corretas 3/3 e zero alucinações nos dois modos. **Resultado negativo:** a política aprendida em 2 sessões podou 180 caminhos, incluindo campos usados só na resposta final (nomes, repositório, branch, host, `deploymentId`); o agente recuperou via `expand_handle`, mas as chamadas extras custaram mais tokens do que a poda economizou. As regras estáticas não cortaram o catálogo porque ele não tem `icons`/`_links`.
+- Zero alucinações e zero `expand_handle` nos dois modos; a política não podou nenhum dos 7 campos necessários para a resposta.
+- Catálogo bruto do Dokploy: 78.278 tokens; a regra estática `$..$schema` corta 13,9% (67.406) antes do aprendizado.
+- Total dos dois A/B: **US$ 0,1754** em 50 sessões reais; números limitados a 1 modelo, 2 servidores e tarefas read-only.
+- O Code Mode do OpenCode já busca tools sob demanda; o ganho de catálogo aparece no host `api`, que envia o catálogo verbatim.
 
 ## Instalação e primeiro uso
 
@@ -62,13 +66,13 @@ mcp-cleaner new meu-remoto --url https://exemplo.com/mcp --oauth  # adiciona um 
 </p>
 
 - **Shaper** (padrão) aplica a política, poda catálogo e payload, anexa um aviso de omissão + handle e expõe `expand_handle`. **Passthrough** nunca altera bytes.
-- **Nada se perde:** `expand_handle` devolve qualquer caminho podado. Um miss de handle (caminho podado ausente) move exatamente aquele `(tool, path)` para `keep` na próxima gravação da política — sem propagar e sem mudar a resposta atual.
-- **Aprendizado local:** depois de 2 sessões limpas, caminhos nunca usados viram `prune` em `~/.mcp-cleaner/<servidor>.json`. `--policy <arquivo>` é somente leitura; `--no-learn` desliga aprendizado, gain e telemetria.
+- **Nada se perde:** `expand_handle` devolve qualquer caminho podado (um `path` ou um batch `paths`). Um miss de handle move para `keep` as regras de `prune` que se sobrepõem ao caminho pedido (igual, pai, filho ou raiz) na próxima gravação da política — sem mudar a resposta atual.
+- **Aprendizado local:** depois de 2 sessões limpas, campos nunca usados com pelo menos 300 bytes viram `prune` em `~/.mcp-cleaner/<servidor>.json`; caminhos vazios/nulos e containers com filhos não são aprendidos, e `keep` é sempre respeitado no shaping. `--policy <arquivo>` é somente leitura; `--no-learn` desliga aprendizado, gain e telemetria.
 - **View Tools:** declare em `policy.views` um fluxo read-only de fan-out + join (1:1 ou 1:N); ele aparece como `view_<nome>` e devolve um único resultado podado. Teto padrão de 20 chamadas por execução; qualquer erro vira erro explícito, nunca resultado parcial.
 
 ## O que você ganha
 
-- **Menos contexto por passo:** corta ícones PNG em base64, metadados nunca lidos e campos vazios, guiado pela telemetria da sua própria sessão em vez de chutes.
+- **Menos contexto por passo:** corta ícones PNG em base64, metadados nunca lidos e campos grandes nunca usados (`≥300B`), guiado pela telemetria da sua própria sessão em vez de chutes.
 - **Reversível:** o que foi cortado fica num handle em memória (TTL 5 min, teto 64 MB), recuperável pela tool `expand_handle`.
 - **Fluxos N+1 viram 1 chamada:** View Tools fazem fan-out paralelo e join determinístico.
 - **Ganho visível na sua máquina:** `mcp-cleaner gain` resume os tokens economizados (estimativa com `gpt-tokenizer`, só sessões shaper; `--server`, `--json`, `--reset`).
@@ -79,9 +83,9 @@ mcp-cleaner new meu-remoto --url https://exemplo.com/mcp --oauth  # adiciona um 
 - **Payload nunca é gravado em disco;** a política guarda só caminhos e contadores, e a telemetria só agregados. Handles vivem só em memória.
 - **Só poda `content[].text` que parseia como JSON.** Mídia, texto não-JSON, `structuredContent`, `initialize` e argumentos do servidor passam intactos.
 - **Fail-open:** política ilegível ou erro local → aviso no stderr e tráfego intacto. O sidecar não valida schema nem conserta upstream malformado.
-- **Ícones fora é o padrão** (ganho em LLM, regressão em host gráfico): use `--keep-icons` para preservar `$..icons`.
+- **Ícones fora é o padrão** (ganho em LLM, regressão em host gráfico): use `--keep-icons` para preservar `$..icons`; `$.._links` e `$..$schema` continuam podados.
 - **Views são manuais** (sem síntese automática), só read-only, só no shaper, e entram no catálogo de toda sessão da política.
-- **Aprendizado por argumentos:** só marca como quente o valor que vira argumento de outra chamada; campos usados apenas na resposta final podem ser podados após 2 sessões e recuperados via `expand_handle` — em tarefas read-only isso pode custar mais tokens do que economiza (ver teste Dokploy acima).
+- **Aprendizado por argumentos:** só marca como quente o valor que vira argumento de outra chamada; campos usados apenas na resposta final podem ser podados após 2 sessões e recuperados via `expand_handle` — o threshold de 300 bytes e o bloqueio por sobreposição reduzem o risco, mas o primeiro contato ainda pode custar mais tokens do que economiza.
 - O `gain` é uma estimativa local all-time; sessões anormais podem não ser registradas.
 
 ## Configuração avançada

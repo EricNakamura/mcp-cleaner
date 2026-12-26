@@ -1,17 +1,17 @@
 import type { SessionDigest } from "../lineage/digest.ts";
 import { normalizePath } from "../lineage/paths.ts";
-import { MIN_SESSIONS, STATIC_RULES } from "./policy.ts";
+import { keepToolPath, pathsOverlap } from "./overlap.ts";
+import { LEARN_MIN_BYTES, MIN_SESSIONS, STATIC_RULES } from "./policy.ts";
 import type { Evidence, Policy, PruneRule } from "./shaper.ts";
 
 const key = (tool: string, path: string) => `${tool}\u0000${path}`;
 const HANDLE_MISS_REASON = "handle_miss";
 
-/** Manual keep entries are `unknown`; only objects with string tool/path have a (tool,path) identity. */
-function keepToolPath(entry: unknown): { tool: string; path: string } | undefined {
-  if (!entry || typeof entry !== "object") return undefined;
-  const { tool, path } = entry as { tool?: unknown; path?: unknown };
-  return typeof tool === "string" && typeof path === "string" ? { tool, path } : undefined;
-}
+const isDescendant = (child: string, parent: string): boolean => {
+  const c = normalizePath(child);
+  const p = normalizePath(parent);
+  return c.startsWith(`${p}.`) || c.startsWith(`${p}[`);
+};
 
 /** Argument keys of every call after index i, so hotness is "used later". */
 function laterArgKeys(calls: SessionDigest["calls"]): Set<string>[] {
@@ -30,9 +30,9 @@ function laterArgKeys(calls: SessionDigest["calls"]): Set<string>[] {
  * Folds one session into the policy. Pure: same policy + same session, same output.
  *
  * A path is pruned only after `minSessions` sessions where it was never used
- * downstream. An `expand_handle` miss resets that counter, blocks the exact
- * `(tool, path)` from pruning forever and adds it to keep, because the agent
- * asking for a field is proof, not inference.
+ * downstream. An `expand_handle` miss resets that counter, blocks overlapping
+ * paths from pruning forever and adds the missed path to keep, because the
+ * agent asking for a field is proof, not inference.
  */
 export function applySession(policy: Policy, session: SessionDigest, minSessions = MIN_SESSIONS): Policy {
   const evidence = new Map<string, Evidence>();
@@ -40,12 +40,16 @@ export function applySession(policy: Policy, session: SessionDigest, minSessions
 
   const later = laterArgKeys(session.calls);
   const hot = new Map<string, { tool: string; path: string; reason: string }>();
+  const allEmpty = new Map<string, boolean>();
 
   session.calls.forEach((call, index) => {
     for (const path of call.paths) {
       const id = key(call.tool, path.path);
       const entry = evidence.get(id) ?? { tool: call.tool, path: path.path, sessions: 0, misses: 0, bytes: 0 };
-      entry.bytes = path.bytes;
+      entry.bytes = Math.max(entry.bytes, path.bytes);
+      const empty = path.count > 0 && (path.empties === path.count || path.nulls === path.count);
+      const previousEmpty = allEmpty.get(id);
+      allEmpty.set(id, previousEmpty === undefined ? empty : previousEmpty && empty);
       if (path.values.some((value) => (later[index] ?? new Set<string>()).has(value))) {
         entry.sessions = 0;
         hot.set(id, { tool: call.tool, path: path.path, reason: "hot_arg" });
@@ -66,27 +70,6 @@ export function applySession(policy: Policy, session: SessionDigest, minSessions
     evidence.set(id, entry);
   }
 
-  // Keep existing schema/static rules and drop only the exact paths blocked by a miss or hot use.
-  const pruned = new Map<string, PruneRule>();
-  for (const rule of [...policy.prune, ...STATIC_RULES]) {
-    const path = normalizePath(rule.path);
-    const id = key(rule.tool, path);
-    const blocked =
-      rule.tool !== "tools/list" && (hot.has(id) || (evidence.get(id)?.misses ?? 0) > 0);
-    if (blocked) continue;
-    if (!pruned.has(id)) pruned.set(id, rule);
-  }
-  for (const entry of evidence.values()) {
-    if (entry.tool === "tools/list" || entry.misses > 0 || entry.sessions < minSessions) continue;
-    const id = key(entry.tool, entry.path);
-    if (pruned.has(id)) continue;
-    pruned.set(id, { tool: entry.tool, path: entry.path, reason: "never_read", bytes: entry.bytes });
-  }
-  const prune = [...pruned.values()];
-
-  const byToolPath = (a: { tool: string; path: string }, b: { tool: string; path: string }) =>
-    a.tool.localeCompare(b.tool) || a.path.localeCompare(b.path);
-
   const keep = [...policy.keep];
   const kept = new Set<string>();
   for (const entry of keep) {
@@ -105,6 +88,44 @@ export function applySession(policy: Policy, session: SessionDigest, minSessions
     kept.add(id);
     keep.push({ tool: entry.tool, path: entry.path, reason: HANDLE_MISS_REASON });
   }
+  const keepPaths = keep
+    .map(keepToolPath)
+    .filter((entry): entry is { tool: string; path: string } => entry !== undefined);
+  const overlapsKeep = (tool: string, path: string) =>
+    keepPaths.some((entry) => entry.tool === tool && pathsOverlap(entry.path, path));
+  const hasDescendantEvidence = (tool: string, path: string) => {
+    for (const entry of evidence.values()) {
+      if (entry.tool === tool && isDescendant(entry.path, path)) return true;
+    }
+    return false;
+  };
+
+  // Keep existing schema/static rules and drop rules blocked by keep or by descendant evidence.
+  const pruned = new Map<string, PruneRule>();
+  for (const rule of [...policy.prune, ...STATIC_RULES]) {
+    const path = normalizePath(rule.path);
+    const id = key(rule.tool, path);
+    if (
+      rule.tool !== "tools/list" &&
+      (overlapsKeep(rule.tool, path) || hasDescendantEvidence(rule.tool, path))
+    ) {
+      continue;
+    }
+    if (!pruned.has(id)) pruned.set(id, rule);
+  }
+  for (const entry of evidence.values()) {
+    if (entry.tool === "tools/list" || entry.misses > 0 || entry.sessions < minSessions) continue;
+    if (entry.bytes < LEARN_MIN_BYTES) continue;
+    const id = key(entry.tool, entry.path);
+    if (pruned.has(id)) continue;
+    if (allEmpty.get(id) === true) continue;
+    if (overlapsKeep(entry.tool, entry.path) || hasDescendantEvidence(entry.tool, entry.path)) continue;
+    pruned.set(id, { tool: entry.tool, path: entry.path, reason: "never_read", bytes: entry.bytes });
+  }
+  const prune = [...pruned.values()];
+
+  const byToolPath = (a: { tool: string; path: string }, b: { tool: string; path: string }) =>
+    a.tool.localeCompare(b.tool) || a.path.localeCompare(b.path);
   const keyed: Array<{ tool: string; path: string; entry: unknown }> = [];
   const other: unknown[] = [];
   for (const entry of keep) {

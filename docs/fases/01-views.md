@@ -58,7 +58,7 @@ node src/cli.ts lab run --scenario=scenarios/github_pr_view.json \
 ```
 
 Saída: exit `0`, `steps=1` (K=1), integridade verde com os 5 asserts,
-`tokens_snowball=12552`, `tokens_tools=7068`, `tokens_total=5484`,
+`tokens_snowball=12608`, `tokens_tools=7124`, `tokens_total=5484`,
 `expand_calls=0`.
 
 - `pnpm test:determinism` verde (inclui 2 runs do cenário da view com `sha256`
@@ -66,7 +66,7 @@ Saída: exit `0`, `steps=1` (K=1), integridade verde com os 5 asserts,
 - `github_pr_triage`, `github_pr_deep` e `github_code_search` continuam com
   integridade verde e exit `0`. O catálogo ganhou a View Tool declarada
   (`+51` tokens em `tokens_tools`): o `github_pr_triage` foi de
-  `35025/7017` para `35229/7068` (`tokens_snowball/tokens_tools`);
+  `35249/7073` para `35453/7124` (`tokens_snowball/tokens_tools`);
 - `pnpm typecheck` e `pnpm test` verdes (inclui `src/sidecar/views.test.ts`).
 
 ## Decisões abertas (resolvidas)

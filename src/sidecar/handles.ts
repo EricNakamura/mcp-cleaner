@@ -85,14 +85,20 @@ export class HandleStore {
 export const EXPAND_TOOL = {
   name: "expand_handle",
   description:
-    "Read a field that mcp-cleaner omitted from an earlier tool result. Use the handle id and path shown in the omission notice.",
+    "Read a field that mcp-cleaner omitted from an earlier tool result. Use the handle id and path shown in the omission notice, or pass paths to read several fields in one call.",
   inputSchema: {
     type: "object",
     properties: {
       handle: { type: "string", description: "Handle id from the omission notice, e.g. h1a2b3c4d" },
       path: { type: "string", description: "JSONPath shown in the omission notice, e.g. $[*].body" },
+      paths: {
+        type: "array",
+        items: { type: "string" },
+        description: "Batch of JSONPaths; returns a JSON array of values in the same order",
+      },
     },
-    required: ["handle", "path"],
+    required: ["handle"],
+    anyOf: [{ required: ["path"] }, { required: ["paths"] }],
   },
 };
 
@@ -112,17 +118,40 @@ export function omissionNotice(handle: string, removed: Removed[]): string {
  * `payloads` is one tree per JSON content item, because the shaper prunes every
  * item. Storing only the first would make the rest unrecoverable.
  */
-export function expand(store: HandleStore, handle: unknown, path: unknown): unknown {
-  if (typeof handle !== "string" || typeof path !== "string") {
+export function expand(store: HandleStore, handle: unknown, path: unknown, paths?: unknown): unknown {
+  if (typeof handle !== "string") {
+    return { isError: true, content: [{ type: "text", text: "expand_handle: handle and path are required" }] };
+  }
+  if (paths !== undefined) {
+    if (!Array.isArray(paths) || paths.length === 0 || paths.some((item) => typeof item !== "string")) {
+      return {
+        isError: true,
+        content: [{ type: "text", text: "expand_handle: paths must be a non-empty array of strings" }],
+      };
+    }
+  } else if (typeof path !== "string") {
     return { isError: true, content: [{ type: "text", text: "expand_handle: handle and path are required" }] };
   }
   const payloads = store.get(handle === "latest" ? (store.latest() ?? handle) : handle);
   if (!Array.isArray(payloads)) {
     return { isError: true, content: [{ type: "text", text: `expand_handle: ${handle} not found or expired` }] };
   }
-  const matches = payloads.flatMap(
-    (payload) => JSONPath({ path, json: payload as object, wrap: true }) as unknown[],
-  );
+  const read = (jsonPath: string): unknown[] =>
+    payloads.flatMap(
+      (payload) => JSONPath({ path: jsonPath, json: payload as object, wrap: true }) as unknown[],
+    );
+  if (paths !== undefined) {
+    const values: unknown[] = [];
+    for (const item of paths as string[]) {
+      const matches = read(item);
+      if (matches.length === 0) {
+        return { isError: true, content: [{ type: "text", text: `expand_handle: no match for ${item}` }] };
+      }
+      values.push(matches.length === 1 ? matches[0] : matches);
+    }
+    return { content: [{ type: "text", text: JSON.stringify(values) }] };
+  }
+  const matches = read(path as string);
   if (matches.length === 0) {
     return { isError: true, content: [{ type: "text", text: `expand_handle: no match for ${path}` }] };
   }

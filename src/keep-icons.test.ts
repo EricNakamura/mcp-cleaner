@@ -150,8 +150,8 @@ test("lab run --keep-icons keeps integrity green and default tokens stay unchang
 
   const baseline = output([`--out=${join(base, "default")}`]);
   assert.deepEqual(baseline.integrity, { failed: [], passed: true });
-  assert.equal(baseline.tokens_tools, 7068);
-  assert.equal(baseline.tokens_snowball, 35229);
+  assert.equal(baseline.tokens_tools, 7124);
+  assert.equal(baseline.tokens_snowball, 35453);
 
   const kept = output([`--out=${join(base, "icons")}`, "--keep-icons"]);
   assert.deepEqual(kept.integrity, { failed: [], passed: true });

@@ -154,9 +154,9 @@ test("controlled shaper triage session matches the lab baseline and gain labels 
     tokens_before: number;
   };
   assert.equal(json.tokens_before, 230860);
-  assert.equal(json.tokens_after, 35229);
-  assert.equal(json.saved_tokens, 195631);
-  assert.equal(json.saved_pct, 84.74);
+  assert.equal(json.tokens_after, 35453);
+  assert.equal(json.saved_tokens, 195407);
+  assert.equal(json.saved_pct, 84.64);
   assert.equal(json.calls, 4);
   assert.equal(json.expand_calls, 0);
   assert.equal(json.sessions, 1);
@@ -170,13 +170,13 @@ test("controlled shaper triage session matches the lab baseline and gain labels 
   assert.match(human.stdout, /estimativa/);
   assert.match(human.stdout, /não é o tokenizer do Claude/);
   assert.match(human.stdout, /230\.860/);
-  assert.match(human.stdout, /35\.229/);
-  assert.match(human.stdout, /84,7%/);
+  assert.match(human.stdout, /35\.453/);
+  assert.match(human.stdout, /84,6%/);
 
   const filtered = await cliRun(["gain", "--server", "mcp-telemetry-replay", "--json"], home);
   assert.equal(filtered.code, 0);
   assert.equal(JSON.parse(filtered.stdout).tokens_before, 230860);
-  assert.equal(JSON.parse(filtered.stdout).tokens_after, 35229);
+  assert.equal(JSON.parse(filtered.stdout).tokens_after, 35453);
 
   const unknown = await cliRun(["gain", "--server", "nao-existe"], home);
   assert.equal(unknown.code, 0);
@@ -262,7 +262,7 @@ test("non-tools/call responses (ping/resources) do not inflate gain", async (t) 
   assert.deepEqual(withExtra.gain.servers, control.gain.servers);
 });
 
-test("gain tokens_after follows the policy baseline without the view (35.025)", async (t) => {
+test("gain tokens_after follows the policy baseline without the view (35.249)", async (t) => {
   const home = tempDir("mcp-cleaner-gain-noview-");
   const policyDir = tempDir("mcp-cleaner-gain-policy-");
   t.after(() => rmSync(home, { recursive: true, force: true }));
@@ -276,8 +276,8 @@ test("gain tokens_after follows the policy baseline without the view (35.025)", 
 
   const json = JSON.parse((await cliRun(["gain", "--json"], home)).stdout);
   assert.equal(json.tokens_before, 230860);
-  assert.equal(json.tokens_after, 35025);
-  assert.equal(json.saved_pct, 84.83);
+  assert.equal(json.tokens_after, 35249);
+  assert.equal(json.saved_pct, 84.73);
   assert.equal(json.calls, 4);
 });
 
@@ -408,7 +408,7 @@ test("local view and expand_handle calls count coherently in gain", async (t) =>
   const view = JSON.parse((await cliRun(["gain", "--json"], viewHome)).stdout);
   assert.equal(view.calls, 1);
   assert.equal(view.expand_calls, 0);
-  assert.equal(view.tokens_after, 12552);
+  assert.equal(view.tokens_after, 12608);
   assert.ok(view.tokens_before > view.tokens_after);
 
   await withSidecar(expandHome, githubFixtures, ["--mode=shaper", `--policy=${githubPolicy}`], async (client) => {
@@ -531,6 +531,81 @@ test("gain write failure is fail-open with a warning and untouched traffic", asy
   assert.match(result.err, /could not save gain/);
   assert.match(result.out, /"id":3/);
   assert.match(result.out, /\\"ok\\":1/);
+});
+
+test("server/discover (2026-07-28) loads policy and records gain", async (t) => {
+  const home = tempDir("mcp-cleaner-gain-discover-");
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  mkdirSync(join(home, ".mcp-cleaner"), { recursive: true });
+  writeFileSync(
+    join(home, ".mcp-cleaner", "discover-srv.json"),
+    JSON.stringify({
+      version: 2,
+      server: "discover-srv",
+      prune: [{ tool: "echo", path: "$.secret", reason: "test" }],
+      keep: [],
+      views: [],
+      evidence: [],
+    }),
+  );
+  const upstream = join(home, "upstream.mjs");
+  writeFileSync(
+    upstream,
+    `process.stdin.on("data", (chunk) => {
+      for (const line of chunk.toString().split("\\n")) {
+        if (!line.trim()) continue;
+        const msg = JSON.parse(line);
+        if (msg.id === undefined) continue;
+        let result;
+        if (msg.method === "server/discover") {
+          result = { supportedVersions: ["2026-07-28"], capabilities: { tools: {} }, _meta: { "io.modelcontextprotocol/serverInfo": { name: "discover-srv" } } };
+        } else if (msg.method === "tools/list") {
+          result = { tools: [{ name: "echo", description: "echo", inputSchema: { type: "object" }, annotations: { readOnlyHint: true } }] };
+        } else if (msg.method === "tools/call") {
+          result = { content: [{ type: "text", text: JSON.stringify({ ok: 1, secret: "hidden" }) }] };
+        } else {
+          result = {};
+        }
+        process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: msg.id, result }) + "\\n");
+      }
+    });
+`,
+  );
+  const input = [
+    { jsonrpc: "2.0", id: "server-discover-probe-1", method: "server/discover", params: {} },
+    { jsonrpc: "2.0", id: 2, method: "tools/list" },
+    { jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "echo", arguments: {} } },
+  ]
+    .map((message) => `${JSON.stringify(message)}\n`)
+    .join("");
+
+  const result = await new Promise<{ out: string; err: string; code: number | null }>((resolve) => {
+    const child = spawn(process.execPath, [cli, "sidecar", "--mode=shaper", "--", process.execPath, upstream], {
+      env: { ...process.env, HOME: home },
+      stdio: ["pipe", "pipe", "pipe"],
+    });
+    let out = "";
+    let err = "";
+    child.stdout.on("data", (chunk: Buffer) => (out += chunk.toString()));
+    child.stderr.on("data", (chunk: Buffer) => (err += chunk.toString()));
+    child.stdin.write(input);
+    child.stdin.end();
+    child.on("close", (code) => resolve({ out, err, code }));
+  });
+
+  assert.equal(result.code, 0);
+  assert.equal(result.err, "");
+  assert.equal(result.out.includes("hidden"), false);
+  const gain = JSON.parse((await cliRun(["gain", "--json"], home)).stdout) as {
+    calls: number;
+    pruned_fields: number;
+    servers: Array<{ server: string; calls: number }>;
+    sessions: number;
+  };
+  assert.equal(gain.sessions, 1);
+  assert.equal(gain.calls, 1);
+  assert.equal(gain.pruned_fields, 1);
+  assert.deepEqual(gain.servers.map((entry) => entry.server), ["discover-srv"]);
 });
 
 test("CLI help and gain --help document the command", async () => {

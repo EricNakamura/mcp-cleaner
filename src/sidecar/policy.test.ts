@@ -45,6 +45,38 @@ function makeSession(
   };
 }
 
+test("emptyPolicy and loadPolicy include the static $schema rule", (t) => {
+  const dir = tempDir("mcp-cleaner-policy-static-");
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const file = join(dir, "srv.json");
+
+  assert.deepEqual(emptyPolicy("srv").prune, [
+    { tool: "tools/list", path: "$..icons", reason: "static" },
+    { tool: "tools/list", path: "$.._links", reason: "static" },
+    { tool: "tools/list", path: "$..$schema", reason: "static" },
+  ]);
+
+  writeFileSync(
+    file,
+    JSON.stringify({
+      version: 2,
+      server: "srv",
+      prune: [{ tool: "t", path: "$.x", reason: "old" }],
+      keep: [],
+      views: [],
+    }),
+  );
+  const loaded = loadPolicy(file);
+  assert.deepEqual(
+    loaded.prune.filter((rule) => rule.tool === "tools/list"),
+    [
+      { tool: "tools/list", path: "$..icons", reason: "static" },
+      { tool: "tools/list", path: "$.._links", reason: "static" },
+      { tool: "tools/list", path: "$..$schema", reason: "static" },
+    ],
+  );
+});
+
 test("updatePolicy releases the lock on success and on error", (t) => {
   const dir = tempDir("mcp-cleaner-policy-lock-");
   t.after(() => rmSync(dir, { recursive: true, force: true }));
@@ -198,8 +230,8 @@ test("two concurrent processes merge evidence by (tool, path) without losing ses
     });
 
   await Promise.all([
-    run(makeSession("srv", [["$.shared", 10], ["$.a", 20]])),
-    run(makeSession("srv", [["$.shared", 10], ["$.b", 30]])),
+    run(makeSession("srv", [["$.shared", 400], ["$.a", 320]])),
+    run(makeSession("srv", [["$.shared", 400], ["$.b", 330]])),
   ]);
 
   const final = loadPolicy(file);

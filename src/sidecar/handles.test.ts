@@ -74,3 +74,30 @@ test("expand fails loudly on an unknown handle or path", () => {
   assert.equal(missing.isError, true);
   assert.equal(noMatch.isError, true);
 });
+
+test("expand accepts a batch of paths and returns values in order", () => {
+  const store = new HandleStore(1024, 60_000);
+  const id = store.put([[{ title: "one", state: "open" }, { title: "two", state: "closed" }]], "t");
+  const result = expand(store, id, undefined, ["$[*].state", "$[0].title"]) as {
+    content: Array<{ text: string }>;
+  };
+
+  assert.deepEqual(JSON.parse(result.content[0]?.text ?? "null"), [["open", "closed"], "one"]);
+});
+
+test("expand batch fails loudly on a missing path and invalid paths", () => {
+  const store = new HandleStore(1024, 60_000);
+  const id = store.put([[{ title: "one" }]], "t");
+
+  const missing = expand(store, id, undefined, ["$[*].title", "$.nope"]) as {
+    isError?: boolean;
+    content?: Array<{ text: string }>;
+  };
+  assert.equal(missing.isError, true);
+  assert.match(missing.content?.[0]?.text ?? "", /\$\.nope/);
+
+  for (const bad of [[], "not-an-array", ["$[*].title", 5]]) {
+    const invalid = expand(store, id, undefined, bad) as { isError?: boolean };
+    assert.equal(invalid.isError, true);
+  }
+});

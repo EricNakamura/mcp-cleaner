@@ -60,8 +60,8 @@ configurar nada além do que já fez.
 
 - sessão shaper controlada com as fixtures do `github_pr_triage` em `HOME`
   temporário → `mcp-cleaner gain --json` devolve `tokens_before` = 230.860,
-  `tokens_after` = 35.229 com `policy/github.json` (que contém a View Tool; sem
-  a view, 35.025), corte de 84,74% (84,83% sem a view), K = 4, sessões = 1;
+  `tokens_after` = 35.453 com `policy/github.json` (que contém a View Tool; sem
+  a view, 35.249), corte de 84,64% (84,73% sem a view), K = 4, sessões = 1;
   saída humana contém "estimativa";
 - `--server` filtra o servidor certo; servidor desconhecido/sem dados mostra o
   estado vazio e sai `0`;
@@ -79,14 +79,14 @@ O gate original citava `tokens_after = 35.049` (84,8%), medido em traces
 anteriores à Fase 1 e a ajustes posteriores de catálogo. O baseline medido hoje
 com a mesma política `policy/github.json`:
 
-- sem a View Tool declarada em `policy.views`: `tokens_tools = 7.017`,
-  `tokens_snowball = 35.025` (84,83%);
-- com a View Tool `view_github_pr_triage`: `tokens_tools = 7.068` (+51 tokens no
-  catálogo), `tokens_snowball = 35.229` (+204 = 4 × 51 no snowball, pois K=4)
-  e corte de 84,74%.
+- sem a View Tool declarada em `policy.views`: `tokens_tools = 7.073`,
+  `tokens_snowball = 35.249` (84,73%);
+- com a View Tool `view_github_pr_triage`: `tokens_tools = 7.124` (+51 tokens no
+  catálogo), `tokens_snowball = 35.453` (+204 = 4 × 51 no snowball, pois K=4)
+  e corte de 84,64%.
 
 O gain usa exatamente a mesma fórmula do lab, então acompanha o baseline real
-da política usada: 35.229 com `policy/github.json` atual (ou 35.025 se a
+da política usada: 35.453 com `policy/github.json` atual (ou 35.249 se a
 política semeada não tiver `views`), sempre com `tokens_before = 230.860`.
 
 
@@ -147,8 +147,8 @@ política semeada não tiver `views`), sempre com `tokens_before = 230.860`.
 ## Resultado do gate
 
 - `src/sidecar/gain.test.ts` cobre todos os itens do gate: sessão shaper
-  controlada com `github_pr_triage` → `230.860 → 35.229` (84,74%, K=4,
-  sessões=1) e `35.025` (84,83%) com política sem `views`; estado vazio,
+  controlada com `github_pr_triage` → `230.860 → 35.453` (84,64%, K=4,
+  sessões=1) e `35.249` (84,73%) com política sem `views`; estado vazio,
   `--server`, `--reset`; passthrough/`--no-learn`/`lab` sem efeito no arquivo;
   view e `expand_handle`; modo 600, whitelist, concorrência sob lock, escrita
   atômica, fail-open com aviso; `--json` estável; help/usage.

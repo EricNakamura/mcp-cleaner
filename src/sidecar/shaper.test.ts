@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { shapeResult, shapeToolsList } from "./shaper.ts";
-import type { PruneRule } from "./shaper.ts";
+import { STATIC_RULES } from "./policy.ts";
+import { rulesFor, shapeResult, shapeToolsList } from "./shaper.ts";
+import type { Policy, PruneRule } from "./shaper.ts";
 
 const rule = (path: string): PruneRule => ({ tool: "t", path, reason: "test" });
 
@@ -78,4 +79,100 @@ test("tools/list drops recursive icons and keeps the schemas", () => {
     ],
   });
   assert.equal(shaped.removed.length, 2);
+});
+
+test("tools/list static rules drop recursive $schema", () => {
+  const result = {
+    tools: [
+      {
+        name: "a",
+        inputSchema: {
+          $schema: "https://json-schema.org/draft/2020-12/schema",
+          type: "object",
+          properties: { x: { $schema: "noise" } },
+        },
+      },
+    ],
+  };
+  const shaped = shapeToolsList(
+    result,
+    STATIC_RULES.filter((entry) => entry.tool === "tools/list"),
+  );
+
+  assert.equal(shaped.changed, true);
+  assert.deepEqual(shaped.result, {
+    tools: [{ name: "a", inputSchema: { type: "object", properties: { x: {} } } }],
+  });
+  assert.equal(shaped.removed.length, 2);
+});
+
+const policyWith = (prune: PruneRule[], keep: unknown[]): Policy => ({
+  version: 2,
+  server: "srv",
+  prune,
+  keep,
+  views: [],
+  evidence: [],
+});
+
+test("rulesFor filters out a child rule blocked by an ancestor keep", () => {
+  const policy = policyWith(
+    [
+      { tool: "t", path: "$[*].body.text", reason: "never_read" },
+      { tool: "t", path: "$[*].title", reason: "never_read" },
+      { tool: "other", path: "$[*].body.text", reason: "never_read" },
+    ],
+    [{ tool: "t", path: "$[*].body", reason: "manual" }],
+  );
+
+  assert.deepEqual(rulesFor(policy, "t"), [{ tool: "t", path: "$[*].title", reason: "never_read" }]);
+  assert.deepEqual(rulesFor(policy, "other"), [
+    { tool: "other", path: "$[*].body.text", reason: "never_read" },
+  ]);
+});
+
+test("rulesFor filters out an ancestor rule blocked by a child keep", () => {
+  const policy = policyWith(
+    [{ tool: "t", path: "$[*].body", reason: "never_read" }],
+    [{ tool: "t", path: "$[*].body.text", reason: "manual" }],
+  );
+
+  assert.deepEqual(rulesFor(policy, "t"), []);
+});
+
+test("rulesFor treats a root keep as blocking every rule for that tool", () => {
+  const policy = policyWith(
+    [
+      { tool: "t", path: "$[*].body", reason: "never_read" },
+      { tool: "t", path: "$.title", reason: "never_read" },
+      { tool: "other", path: "$.title", reason: "never_read" },
+    ],
+    [{ tool: "t", path: "$", reason: "manual" }],
+  );
+
+  assert.deepEqual(rulesFor(policy, "t"), []);
+  assert.deepEqual(rulesFor(policy, "other"), [{ tool: "other", path: "$.title", reason: "never_read" }]);
+});
+
+test("rulesFor ignores unknown or string keep entries gracefully", () => {
+  const policy = policyWith(
+    [{ tool: "t", path: "$[*].body", reason: "never_read" }],
+    ["manual-string", null, { tool: "t" }, { tool: "t", path: "$[*].title", reason: "manual" }],
+  );
+
+  assert.deepEqual(rulesFor(policy, "t"), [{ tool: "t", path: "$[*].body", reason: "never_read" }]);
+});
+
+test("shaping with filtered rules preserves the kept field", () => {
+  const policy = policyWith(
+    [
+      { tool: "t", path: "$[*].body", reason: "never_read" },
+      { tool: "t", path: "$[*].title", reason: "never_read" },
+    ],
+    [{ tool: "t", path: "$[*].body.text", reason: "manual" }],
+  );
+  const shaped = shapeResult(wrap([{ title: "drop", body: { text: "keep", extra: "drop" } }]), rulesFor(policy, "t"));
+
+  assert.equal(shaped.changed, true);
+  assert.deepEqual(read(shaped.result), [{ body: { text: "keep", extra: "drop" } }]);
 });

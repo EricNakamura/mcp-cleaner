@@ -46,7 +46,7 @@ Só agregados anônimos por lote de sessão, schema v1 fechado:
   "mode": "shaper",
   "sessions": 1,
   "calls": 4,
-  "tokens_saved": 195631,
+  "tokens_saved": 195407,
   "pruned_bytes": 167341,
   "pruned_fields": 291,
   "expand_calls": 0,
@@ -317,7 +317,7 @@ válido; pode ser revogado depois com `admin.ts revoke-all` se necessário.
     imprimir token e `off` apagando o token; token revogado (401) re-registra
     uma vez e guarda o novo token; desligada (default e após `off`) → 0
     requisições; ligada → 1 registro único em duas sessões e lote com
-    chaves estritamente na whitelist (`calls=4`, `tokens_saved=195631`,
+    chaves estritamente na whitelist (`calls=4`, `tokens_saved=195407`,
     `pruned_bytes=167341`, `pruned_fields=291`, `errors=0`) sem
     server/tool/path/valor/token; contagem real de erros JSON-RPC e `isError`;
     `lab`/replay/`--no-telemetry` → 0 requisições; coletor pendurado ou

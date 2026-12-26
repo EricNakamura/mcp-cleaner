@@ -1,4 +1,5 @@
 import { JSONPath } from "jsonpath-plus";
+import { keepToolPath, pathsOverlap } from "./overlap.ts";
 import type { View } from "./views.ts";
 
 /** Rule shapes come from AGENTS.md; `bytes` is informational and may be absent. */
@@ -96,7 +97,12 @@ export function shapeResult(result: CallToolResult, rules: PruneRule[]): Shaped 
 }
 
 export function rulesFor(policy: Policy, tool: string): PruneRule[] {
-  return policy.prune.filter((rule) => rule.tool === tool);
+  const kept = (policy.keep ?? [])
+    .map(keepToolPath)
+    .filter((entry): entry is { tool: string; path: string } => entry !== undefined && entry.tool === tool);
+  return policy.prune.filter(
+    (rule) => rule.tool === tool && !kept.some((entry) => pathsOverlap(entry.path, rule.path)),
+  );
 }
 
 /**

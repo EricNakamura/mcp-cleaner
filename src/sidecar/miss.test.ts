@@ -281,6 +281,135 @@ test("expand_handle on a non-pruned path is not recorded as a miss", async (t) =
   );
 });
 
+function seedSelftestPolicy(home: string, prune: Array<{ tool: string; path: string }>): string {
+  const file = defaultPolicyFile(home);
+  mkdirSync(join(home, ".mcp-cleaner"), { recursive: true });
+  writeFileSync(
+    file,
+    `${JSON.stringify({
+      version: 2,
+      server: "mcp-telemetry-replay",
+      prune: prune.map((rule) => ({ ...rule, reason: "never_read" })),
+      keep: [],
+      views: [],
+    })}\n`,
+  );
+  return file;
+}
+
+test("expanding root $ records misses for the pruned paths it overlaps", async (t) => {
+  const home = mkdtempSync(join(tmpdir(), "mcp-cleaner-miss-home-"));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  seedSelftestPolicy(home, [
+    { tool: "get_pr", path: "$.state" },
+    { tool: "get_pr", path: "$.title" },
+  ]);
+
+  await withSidecar(home, selftestFixtures, ["--mode=shaper"], async (client) => {
+    const result = await client.callTool({ name: "get_pr", arguments: { pullNumber: 1 } });
+    const parsed = parseListResult(result);
+    assert.ok(parsed.handle);
+    const expanded = await client.callTool({
+      name: "expand_handle",
+      arguments: { handle: parsed.handle, path: "$" },
+    });
+    assert.deepEqual(
+      JSON.parse(((expanded as ToolResult).content ?? [])[0]?.text ?? "null"),
+      { number: 1, state: "open", title: "Fix typo" },
+    );
+  });
+
+  const learned = JSON.parse(readFileSync(defaultPolicyFile(home), "utf8")) as PolicyShape;
+  for (const path of ["$.state", "$.title"]) {
+    assert.equal(learned.prune.some((rule) => rule.tool === "get_pr" && rule.path === path), false);
+    assert.ok(
+      learned.keep.some(
+        (entry) => entry.tool === "get_pr" && entry.path === path && entry.reason === "handle_miss",
+      ),
+    );
+    assert.equal(
+      learned.evidence?.find((entry) => entry.tool === "get_pr" && entry.path === path)?.misses,
+      1,
+    );
+  }
+});
+
+test("expanding a child records misses for both ancestor and exact pruned rules", async (t) => {
+  const home = mkdtempSync(join(tmpdir(), "mcp-cleaner-miss-home-"));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  seedSelftestPolicy(home, [
+    { tool: "list_prs", path: "$[*]" },
+    { tool: "list_prs", path: "$[*].title" },
+  ]);
+
+  await withSidecar(home, selftestFixtures, ["--mode=shaper"], async (client) => {
+    const result = await client.callTool({ name: "list_prs", arguments: {} });
+    const parsed = parseListResult(result);
+    assert.ok(parsed.handle);
+    const expanded = await client.callTool({
+      name: "expand_handle",
+      arguments: { handle: parsed.handle, path: "$[0].title" },
+    });
+    assert.equal(JSON.parse(((expanded as ToolResult).content ?? [])[0]?.text ?? "null"), "Fix typo");
+  });
+
+  const learned = JSON.parse(readFileSync(defaultPolicyFile(home), "utf8")) as PolicyShape;
+  for (const path of ["$[*]", "$[*].title"]) {
+    assert.equal(learned.prune.some((rule) => rule.tool === "list_prs" && rule.path === path), false);
+    assert.ok(
+      learned.keep.some(
+        (entry) => entry.tool === "list_prs" && entry.path === path && entry.reason === "handle_miss",
+      ),
+    );
+    assert.equal(
+      learned.evidence?.find((entry) => entry.tool === "list_prs" && entry.path === path)?.misses,
+      1,
+    );
+  }
+});
+
+test("expanding a batch of paths records misses for each pruned path only", async (t) => {
+  const home = mkdtempSync(join(tmpdir(), "mcp-cleaner-miss-home-"));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  seedSelftestPolicy(home, [
+    { tool: "get_pr", path: "$.state" },
+    { tool: "get_pr", path: "$.title" },
+  ]);
+
+  await withSidecar(home, selftestFixtures, ["--mode=shaper"], async (client) => {
+    const result = await client.callTool({ name: "get_pr", arguments: { pullNumber: 1 } });
+    const parsed = parseListResult(result);
+    assert.ok(parsed.handle);
+    const expanded = await client.callTool({
+      name: "expand_handle",
+      arguments: { handle: parsed.handle, paths: ["$.state", "$.number", "$.title"] },
+    });
+    assert.deepEqual(
+      JSON.parse(((expanded as ToolResult).content ?? [])[0]?.text ?? "null"),
+      ["open", 1, "Fix typo"],
+    );
+  });
+
+  const learned = JSON.parse(readFileSync(defaultPolicyFile(home), "utf8")) as PolicyShape;
+  for (const path of ["$.state", "$.title"]) {
+    assert.equal(learned.prune.some((rule) => rule.tool === "get_pr" && rule.path === path), false);
+    assert.ok(
+      learned.keep.some(
+        (entry) => entry.tool === "get_pr" && entry.path === path && entry.reason === "handle_miss",
+      ),
+    );
+    assert.equal(
+      learned.evidence?.find((entry) => entry.tool === "get_pr" && entry.path === path)?.misses,
+      1,
+    );
+  }
+  assert.equal(
+    learned.evidence?.find((entry) => entry.tool === "get_pr" && entry.path === "$.number")?.misses ?? 0,
+    0,
+  );
+  assert.equal(learned.keep.some((entry) => entry.tool === "get_pr" && entry.path === "$.number"), false);
+});
+
 test("expand_handle normalizes numeric array indices to [*] before matching prune", async (t) => {
   const home = mkdtempSync(join(tmpdir(), "mcp-cleaner-miss-home-"));
   t.after(() => rmSync(home, { recursive: true, force: true }));

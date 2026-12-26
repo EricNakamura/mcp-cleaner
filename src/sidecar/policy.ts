@@ -8,12 +8,20 @@ import { parseViews } from "./views.ts";
 export const MIN_SESSIONS = 2;
 
 /**
+ * Small learned rules are high-risk/low-reward: 155/180 rules under 50B were
+ * mostly noise, while >=300B kept 51.3% payload savings with zero needed fields
+ * pruned (GitHub still 83.1% vs 84.6%).
+ */
+export const LEARN_MIN_BYTES = 300;
+
+/**
  * Applied from the first byte, no learning needed: shape no model can use and
  * no tool can consume as an argument.
  */
 export const STATIC_RULES: PruneRule[] = [
   { tool: "tools/list", path: "$..icons", reason: "static" },
   { tool: "tools/list", path: "$.._links", reason: "static" },
+  { tool: "tools/list", path: "$..$schema", reason: "static" },
 ];
 
 const LOCK_RETRY_MS = 25;

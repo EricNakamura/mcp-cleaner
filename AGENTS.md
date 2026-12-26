@@ -44,12 +44,12 @@ Medido com `policy/github.json` (80 prune, 13 keep, 1 view declarada:
 
 | cenário | K | base | shaper | corte | catálogo no base |
 |---|---|---|---|---|---|
-| `pr_triage` | 4 | 230.860 | 35.229 | 84,7% | 52% |
+| `pr_triage` | 4 | 230.860 | 35.453 | 84,6% | 52% |
 | `pr_deep` | 3 | 119.765 | 46.059 | 61,5% | 75% |
 | `code_search` | 1 | 32.751 | 8.418 | 74,3% | 91% |
 
-O catálogo do shaper cresceu +51 tokens com a View Tool declarada (7.017 →
-7.068 em `tokens_tools`); o corte continua bem acima do piso de 40%.
+O catálogo do shaper cresceu +51 tokens com a View Tool declarada (7.073 →
+7.124 em `tokens_tools`); o corte continua bem acima do piso de 40%.
 
 O aviso de omissão custa 1–3% do ganho (+1,0k, +0,6k, +0,2k tokens): é o preço
 de a poda ser reversível.
@@ -70,7 +70,7 @@ serve a spec crua. Mesma sessão de triagem (4 chamadas, 3 PRs, dado real):
 | | tools | payload | snowball | integ |
 |---|---|---|---|---|
 | oficial puro | 29.894 | 43.795 | 230.860 | ✅ |
-| oficial + sidecar | 7.068 | 2.722 | 35.229 | ✅ |
+| oficial + sidecar | 7.124 | 2.722 | 35.453 | ✅ |
 | cru puro | 361 | 77.411 | 222.236 | ✅ |
 | cru + sidecar | 467 | 3.151 | 10.514 | ✅ |
 
@@ -194,13 +194,25 @@ sidecar faz fail-open local (aviso no stderr, tráfego intacto, sem view). Falha
 em qualquer perna do fan-out, argumento obrigatório faltando ou teto estourado
 viram erro JSON-RPC explícito no id da chamada da view, nunca resultado parcial.
 
-Miss de handle: `expand_handle` só conta miss quando o handle é válido (não
-expirado) e o caminho pedido (normalizado, índice → `[*]`) está em `prune` para
-a tool que gerou o handle; `tools/list` nunca. Na próxima gravação da política
-padrão, 1 miss tira o `(tool, path)` exato de `prune` e o acrescenta a `keep`
-(`reason: "handle_miss"`), bloqueando a poda para sempre sem propagar a pai,
-filho ou irmão. A resposta da sessão atual não muda; `--policy` continua somente
-leitura.
+Miss de handle: `expand_handle` aceita `path` (string) ou `paths` (array de
+strings, devolvendo os valores na mesma ordem) e só conta miss quando o handle
+é válido (não expirado) e o caminho pedido (normalizado, índice → `[*]`) se
+sobrepõe a uma regra ativa de `prune` para a tool que gerou o handle — igual,
+ancestral, descendente ou `$` (wildcards são resolvidos contra o payload
+guardado e canonicalizados); `tools/list` nunca. Na próxima gravação da
+política padrão, cada regra sobreposta sai de `prune` e seu caminho entra em
+`keep` (`reason: "handle_miss"`), bloqueando a poda para sempre. A resposta da
+sessão atual não muda; `--policy` continua somente leitura.
+
+Aprendizado de runtime: `applySession` só cria regra `never_read` nova para
+caminho com pelo menos 300 bytes (`LEARN_MIN_BYTES`), nunca para caminho
+todo vazio/nulo nem para container que tenha evidência de filho; evidência de
+bytes guarda o máximo entre sessões. Regras existentes só são removidas se
+sobrepuserem `keep`/miss ou se houver evidência de filho. `keep` (manual,
+`hot_arg`, `handle_miss`) é aplicado também no shaping: `rulesFor` descarta
+qualquer regra que se sobreponha a um `keep` da mesma tool (igual, pai, filho
+ou raiz). As regras estáticas de `tools/list` são `$..icons`, `$.._links` e
+`$..$schema`.
 
 **`report.json`** — métricas do run, diffável:
 `{ scenario, mode, steps, tokens_total, tokens_snowball,
@@ -284,8 +296,8 @@ campos/bytes podados e quebra por servidor), com `--server` para filtrar,
 Sem `--policy`, é passthrough direto. O modo do relatório é derivado, não declarado.
 No `sidecar`, só `--mode=shaper` aplica a política, poda e expõe/executa View
 Tools; `--mode=passthrough` nunca altera o tráfego, mesmo com `--policy`.
-`--keep-icons` preserva `$..icons` no `tools/list`; `$.._links` e a poda de
-payload continuam iguais.
+`--keep-icons` preserva `$..icons` no `tools/list`; `$.._links`, `$..$schema` e
+a poda de payload continuam iguais.
 
 `0` ok · `1` falha de integridade · `2` fixture miss · `3` violação de determinismo · `4` orçamento do `lab llm` esgotado (parada explícita).
 
@@ -349,7 +361,7 @@ e join determinístico 1:1 ou 1:N, poda o resultado unido com as regras de
 `view_<nome>` e guarda o original no handle. Teto duro padrão de 20 chamadas por
 execução; só tools com `readOnlyHint === true`; colisão/erro de política faz
 fail-open com aviso no stderr. Gate batido em `github_pr_view` (K=1, integridade
-verde com os 5 asserts, `tokens_snowball=12.552 ≤ 35.049`, determinismo verde);
+verde com os 5 asserts, `tokens_snowball=12.608 ≤ 35.049`, determinismo verde);
 cenários existentes continuam verdes (o catálogo ganhou a View Tool declarada,
 `+51` tokens em `tokens_tools`). Detalhe em `docs/fases/01-views.md`.
 
@@ -357,8 +369,8 @@ cenários existentes continuam verdes (o catálogo ganhou a View Tool declarada,
 `~/.mcp-cleaner/gain.json` (modo 600, lock+merge, sem payload) e comando
 `mcp-cleaner gain [--server] [--json] [--reset]`; `--no-learn` desliga o gain e
 lab/replay/passthrough nunca gravam. Gate batido em `github_pr_triage`:
-`tokens_before=230.860`, `tokens_after=35.229` (84,74%, K=4, com a View Tool em
-`policy/github.json`; 35.025/84,83% sem a view), determinismo e suíte verdes.
+`tokens_before=230.860`, `tokens_after=35.453` (84,64%, K=4, com a View Tool em
+`policy/github.json`; 35.249/84,73% sem a view), determinismo e suíte verdes.
 Detalhe em `docs/fases/05-gain.md`.
 
 **Fase 4 — Telemetria** 🚧 (em curso) — cliente opt-in (`telemetry.json` modo
