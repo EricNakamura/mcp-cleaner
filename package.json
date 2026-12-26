@@ -1,6 +1,6 @@
 {
   "name": "mcp-cleaner",
-  "version": "0.6.1",
+  "version": "0.6.2",
   "description": "MCP proxy that trims unused tool metadata and payloads, learning a policy from session traces.",
   "license": "Apache-2.0",
   "author": "Eric Nakamura",
