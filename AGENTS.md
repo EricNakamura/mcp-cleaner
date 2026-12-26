@@ -17,7 +17,7 @@
 # AGENTS.md
 
 Sidecar MCP que poda `CallToolResult` e compila fluxos N+1 em View Tools,
-guiado por telemetria. Tese e motivação em `IDEA.md`; este arquivo é a spec.
+guiado por telemetria. Tese e motivação em `dump/IDEA.md`; este arquivo é a spec.
 
 ## A afirmação a provar
 
@@ -38,7 +38,7 @@ Medido no alvo real (`github-mcp-server` v2.4.1, `tools/list` offline):
 O catálogo domina a sessão antes da primeira chamada, e ~78% dele é PNG em
 base64. Poda de payload sozinha otimiza a minoria do custo.
 
-Medido com `policy/github.json` (80 prune, 13 keep, 1 view declarada:
+Medido com `tests/policy/github.json` (80 prune, 13 keep, 1 view declarada:
 23 regras `view_github_pr_triage` + base aprendida em 3 cenários), toolset
 `default`, integridade verde nos três:
 
@@ -146,15 +146,13 @@ src/lineage/    spans -> estatística por JSONPath (quente/morto/N+1)
 src/telemetry/  schema v1 do lote + cliente opt-in (consentimento, token, flush)
 src/collector/  coletor HTTP/SQLite separado (register, events, healthz, admin)
 collector/      Dockerfile, docker-compose.yml e healthcheck do coletor
-scenarios/      *.json declarativos
-fixtures/       respostas gravadas do servidor alvo
-policy/         política aprendida, commitada
+tests/          testes (espelham src/) + fixtures/, policy/ e scenarios/
 traces/         saída (gitignored)
 ```
 
 ## Artefatos (schemas fixos)
 
-**`fixtures/<server>/<scenario>/`** — `tools.json` (resultado de `tools/list` verbatim),
+**`tests/fixtures/<server>/<scenario>/`** — `tools.json` (resultado de `tools/list` verbatim),
 `calls.json` (array ordenado de `{ request: { tool, arguments }, result }`) e
 `meta.json` (`{ upstream, version, sha256, toolsets }`).
 Replay casa por `(tool, canonicalJSON(arguments))`. Miss = exit 2, nunca fallback.
@@ -166,7 +164,7 @@ Um span por `tools/call`:
 result_bytes, result_sha256, status }`. `start_ns` vem de um contador fixo
 (`seq * 1_000_000`), nunca do relógio. Sem duração.
 
-**`policy/<server>.json`** — a política aprendida, **commitada**:
+**`tests/policy/<server>.json`** — a política aprendida, **commitada**:
 `{ version, server, generated_from: { runs, spans_sha256 },
 prune: [{ tool, path, reason, bytes }], keep: [...], views: [...] }`.
 Ordenado por `(tool, path)`. Mesmos traces → mesmos bytes.
@@ -330,7 +328,7 @@ a poda de payload continuam iguais.
 ## Ordem
 
 O plano de produto (fases restantes, gates e docs) está em
-`docs/plano-de-desenvolvimento.md`; os milestones abaixo são a ordem técnica.
+`dump/docs/plano-de-desenvolvimento.md`; os milestones abaixo são a ordem técnica.
 
 **M0 Fio** ✅ — sidecar passthrough, replay, HostRunner, `report.json`.
 Gate: sha256 de cada `CallToolResult` igual ao do replay direto; 2 runs idênticos.
@@ -353,7 +351,7 @@ resultado podado. Gate: `github_pr_expand` recupera `$[*].body` e passa.
 `MCP_CLEANER_OAUTH_CLIENT_ID`/`MCP_CLEANER_OAUTH_CLIENT_SECRET` no ambiente
 (nunca em argv/config; desliga o DCR). Sem escopo anunciado e sem
 `--oauth-scope`, o login falha antes do navegador. Gates em
-`docs/fases/02-lacunas-de-produto.md`.
+`dump/docs/fases/02-lacunas-de-produto.md`.
 
 **M3 Views** ✅ — spec declarativa em `policy.views`: a View Tool aparece em
 `tools/list` como `view_<nome>` no shaper, executa fan-out paralelo ao upstream
@@ -363,15 +361,15 @@ execução; só tools com `readOnlyHint === true`; colisão/erro de política fa
 fail-open com aviso no stderr. Gate batido em `github_pr_view` (K=1, integridade
 verde com os 5 asserts, `tokens_snowball=12.608 ≤ 35.049`, determinismo verde);
 cenários existentes continuam verdes (o catálogo ganhou a View Tool declarada,
-`+51` tokens em `tokens_tools`). Detalhe em `docs/fases/01-views.md`.
+`+51` tokens em `tokens_tools`). Detalhe em `dump/docs/fases/01-views.md`.
 
 **Fase 5 — Gain** ✅ — coleta local de agregados por sessão shaper em
 `~/.mcp-cleaner/gain.json` (modo 600, lock+merge, sem payload) e comando
 `mcp-cleaner gain [--server] [--json] [--reset]`; `--no-learn` desliga o gain e
 lab/replay/passthrough nunca gravam. Gate batido em `github_pr_triage`:
 `tokens_before=230.860`, `tokens_after=35.453` (84,64%, K=4, com a View Tool em
-`policy/github.json`; 35.249/84,73% sem a view), determinismo e suíte verdes.
-Detalhe em `docs/fases/05-gain.md`.
+`tests/policy/github.json`; 35.249/84,73% sem a view), determinismo e suíte verdes.
+Detalhe em `dump/docs/fases/05-gain.md`.
 
 **Fase 4 — Telemetria** 🚧 (em curso) — cliente opt-in (`telemetry.json` modo
 600, prompt default não, `--telemetry`/`--no-telemetry`, comando `telemetry
@@ -381,7 +379,7 @@ separado (`src/collector/`, rotas `POST /v1/register`/`POST /v1/events` +
 retenção 90 dias, rate-limit/teto em memória, sem log de IP/corpo/token).
 Gate automatizado verde (`pnpm typecheck`, `pnpm test`, `pnpm test:determinism`,
 incluindo coletor e cliente); deploy no Dokploy e smoke TLS de produção ficam
-pendentes. Detalhe em `docs/fases/04-telemetria.md`.
+pendentes. Detalhe em `dump/docs/fases/04-telemetria.md`.
 
 **M4 LLM real (Fase 3)** ✅ — harness repo-only `node src/cli.ts lab llm`
 (`src/lab/llm.ts`) com host padrão **OpenCode CLI + OpenRouter**
@@ -413,7 +411,7 @@ opcional. A/B real (3 runs, OpenRouter deepseek-v4.1-flash-1214): baseline
 3/3 e zero alucinações; validado no workflow n8n
 `Vu4bMyIyNkJdTy7b` (execution 161, `verdict: aprovado`). Testes com mock HTTP
 local (`api`) e fake `opencode` executável verdes; não é gate de CI. Detalhe em
-`docs/fases/03-llm-real.md`.
+`dump/docs/fases/03-llm-real.md`.
 
 ## Métricas
 

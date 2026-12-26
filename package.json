@@ -18,9 +18,9 @@
     "build": "tsup",
     "lab": "node --env-file-if-exists=.env src/cli.ts lab",
     "sidecar": "node --env-file-if-exists=.env src/cli.ts sidecar",
-    "test": "node --test --test-timeout=20000 --experimental-strip-types 'src/**/*.test.ts'",
+    "test": "node --test --test-timeout=20000 --experimental-strip-types 'tests/**/*.test.ts'",
     "typecheck": "tsc --noEmit",
-    "test:determinism": "node --test --test-timeout=20000 --experimental-strip-types src/lab/determinism.test.ts",
+    "test:determinism": "node --test --test-timeout=20000 --experimental-strip-types tests/lab/determinism.test.ts",
     "prepublishOnly": "pnpm build && pnpm typecheck && pnpm test"
   },
   "devDependencies": {

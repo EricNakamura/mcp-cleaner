@@ -2,15 +2,11 @@ node_modules
 .git
 .env
 traces
-fixtures
-policy
-scenarios
-specs
-scripts
+tests
+dump
 dist
 coverage
 graphify-out
-src/**/*.test.ts
 .bin
 *.tgz
 *.log

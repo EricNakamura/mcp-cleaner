@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="./assets/readme/hero.svg" width="100%" alt="mcp-cleaner — sidecar MCP que corta catálogo e respostas e guarda o corte; triagem GitHub de 230.860 para 35.453 tokens (−84,6%)">
+  <img src="./dump/assets/readme/hero.svg" width="100%" alt="mcp-cleaner — sidecar MCP que corta catálogo e respostas e guarda o corte; triagem GitHub de 230.860 para 35.453 tokens (−84,6%)">
 </p>
 
 Sidecar MCP local que **corta o catálogo e as respostas dos seus servidores MCP** e guarda o que cortou em memória para o agente recuperar com `expand_handle` quando precisar. A política é aprendida das suas próprias sessões, sem LLM no caminho crítico e com saída determinística.
@@ -62,7 +62,7 @@ mcp-cleaner new meu-remoto --url https://exemplo.com/mcp --oauth  # adiciona um 
 ## Como funciona
 
 <p align="center">
-  <img src="./assets/readme/workflow.svg" width="100%" alt="Fluxo: app MCP troca com o servidor MCP através do mcp-cleaner; o sidecar poda catálogo e payload, guarda o corte num handle em memória e aprende a política com as sessões">
+  <img src="./dump/assets/readme/workflow.svg" width="100%" alt="Fluxo: app MCP troca com o servidor MCP através do mcp-cleaner; o sidecar poda catálogo e payload, guarda o corte num handle em memória e aprende a política com as sessões">
 </p>
 
 - **Shaper** (padrão) aplica a política, poda catálogo e payload, anexa um aviso de omissão + handle e expõe `expand_handle`. **Passthrough** nunca altera bytes.
@@ -105,4 +105,4 @@ mcp-cleaner new meu-remoto --url https://exemplo.com/mcp --oauth  # adiciona um 
 
 ## Licença
 
-MIT. Invariantes e detalhes técnicos em [`AGENTS.md`](AGENTS.md), [`GLOSSARY.md`](GLOSSARY.md) e [`docs/`](docs/).
+MIT. Invariantes e detalhes técnicos em [`AGENTS.md`](AGENTS.md), [`GLOSSARY.md`](GLOSSARY.md) e [`dump/docs/`](dump/docs/).
