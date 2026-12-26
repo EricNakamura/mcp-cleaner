@@ -2,14 +2,16 @@
   "name": "mcp-cleaner",
   "version": "0.6.1",
   "description": "MCP proxy that trims unused tool metadata and payloads, learning a policy from session traces.",
-  "license": "MIT",
+  "license": "Apache-2.0",
+  "author": "Eric Nakamura",
   "type": "module",
   "bin": {
     "mcp-cleaner": "dist/mcp-cleaner.js"
   },
   "files": [
     "dist",
-    "LICENSE"
+    "LICENSE",
+    "NOTICE"
   ],
   "engines": {
     "node": ">=22"

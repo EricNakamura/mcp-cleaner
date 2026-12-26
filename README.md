@@ -105,4 +105,4 @@ mcp-cleaner new meu-remoto --url https://exemplo.com/mcp --oauth  # adiciona um 
 
 ## Licença
 
-MIT. Invariantes e detalhes técnicos em [`AGENTS.md`](AGENTS.md), [`GLOSSARY.md`](GLOSSARY.md) e [`dump/docs/`](dump/docs/).
+Apache-2.0. Invariantes e detalhes técnicos em [`AGENTS.md`](AGENTS.md), [`GLOSSARY.md`](GLOSSARY.md) e [`dump/docs/`](dump/docs/).
