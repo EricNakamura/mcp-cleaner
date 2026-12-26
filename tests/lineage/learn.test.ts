@@ -3,8 +3,8 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { learnPolicy, policyJSON } from "./learn.ts";
-import { leafPaths } from "./paths.ts";
+import { learnPolicy, policyJSON } from "../../src/lineage/learn.ts";
+import { leafPaths } from "../../src/lineage/paths.ts";
 
 /** The static seed rules are not what these tests are about. */
 const learned = (policy: ReturnType<typeof learnPolicy>) =>

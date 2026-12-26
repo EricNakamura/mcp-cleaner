@@ -6,7 +6,7 @@ set -euo pipefail
 
 PKG="@ivotoby/openapi-mcp-server"
 VERSION="1.18.0"
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 
 # Sem DNS, o registry público não resolve. O proxy local é detectado, não presumido.
 if [ -z "${NPM_REGISTRY:-}" ]; then
@@ -34,8 +34,8 @@ echo
 echo "ok: $PKG@$VERSION"
 echo
 echo "comando stdio para --upstream:"
-echo "  $BIN --transport stdio --openapi-spec specs/github-mini.yaml --disable-abbreviation"
+echo "  $BIN --transport stdio --openapi-spec dump/specs/github-mini.yaml --disable-abbreviation"
 echo
 echo "o alvo vem do ambiente, não do argv:"
-echo "  API_BASE_URL=http://127.0.0.1:8787   # mock offline (scripts/mock-github-rest.ts)"
-echo "  API_BASE_URL=https://api.github.com  # GitHub real (scripts/record-raw.sh)"
+echo "  API_BASE_URL=http://127.0.0.1:8787   # mock offline (dump/scripts/mock-github-rest.ts)"
+echo "  API_BASE_URL=https://api.github.com  # GitHub real (dump/scripts/record-raw.sh)"

@@ -29,16 +29,16 @@ OAuth sem registro dinâmico de cliente.
 Gate:
 
 ```bash
-node src/cli.ts lab run --scenario=scenarios/github_pr_triage.json \
-  --out=traces/keep-icons --replay=fixtures/github/github_pr_triage \
-  --policy=policy/github.json --keep-icons
+node src/cli.ts lab run --scenario=tests/scenarios/github_pr_triage.json \
+  --out=traces/keep-icons --replay=tests/fixtures/github/github_pr_triage \
+  --policy=tests/policy/github.json --keep-icons
 ```
 
 - com `--keep-icons`: todos os `icons` do `tools/list` original presentes,
   integridade verde e exit code `0`;
 - sem a flag: números atuais inalterados (`tokens_tools` = 7.073 medido no
   `github_pr_triage` antes da View Tool da Fase 1, que o sobe para 7.124 no
-  `policy/github.json` atual).
+  `tests/policy/github.json` atual).
 
 ### 2.2 Recalibração automática de miss
 

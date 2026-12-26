@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { digestCall } from "../lineage/digest.ts";
-import { applySession } from "./learn.ts";
-import { emptyPolicy } from "./policy.ts";
-import { rulesFor, shapeResult } from "./shaper.ts";
+import { digestCall } from "../../src/lineage/digest.ts";
+import { applySession } from "../../src/sidecar/learn.ts";
+import { emptyPolicy } from "../../src/sidecar/policy.ts";
+import { rulesFor, shapeResult } from "../../src/sidecar/shaper.ts";
 
 const composeId = "c1";
 const projectAll = {

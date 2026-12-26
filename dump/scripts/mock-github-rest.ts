@@ -1,13 +1,13 @@
 // Local stand-in for api.github.com, so the raw OpenAPI->MCP wrapper can be
 // exercised end to end with no DNS. Serves the three endpoints in
-// specs/github-mini.yaml.
+// dump/specs/github-mini.yaml.
 //
 // The payloads are SHAPE FIXTURES, not measurements: they mimic the field set
 // and nesting of the real GitHub REST API (the ~80-key PR object, every
 // *_url, _links.*, head.repo, base.repo) so the wrapper's output can be
 // compared against the curated server's. Numbers are illustrative.
 //
-//   node --experimental-strip-types scripts/mock-github-rest.ts [--port=8787]
+//   node --experimental-strip-types dump/scripts/mock-github-rest.ts [--port=8787]
 import { createServer } from "node:http";
 
 const PORT = Number(process.env.PORT ?? process.argv.find((a) => a.startsWith("--port="))?.slice(7) ?? 8787);

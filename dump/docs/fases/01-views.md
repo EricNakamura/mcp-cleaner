@@ -33,7 +33,7 @@ sem perder informação e carregando menos contexto acumulado.
   `tools/list` e não há fan-out.
 - A chamada da View Tool devolve um único `CallToolResult` podado; caminhos
   omitidos seguem recuperáveis via handle/`expand_handle`, como nas tools comuns.
-- Declarar em `policy/github.json` a view que cobre o fluxo do
+- Declarar em `tests/policy/github.json` a view que cobre o fluxo do
   `github_pr_triage`.
 - Adicionar um cenário dedicado que chama a view e faz o serviço do
   `github_pr_triage` em uma única chamada.
@@ -52,9 +52,9 @@ sem perder informação e carregando menos contexto acumulado.
 Comando:
 
 ```bash
-node src/cli.ts lab run --scenario=scenarios/github_pr_view.json \
-  --out=traces/view --replay=fixtures/github/github_pr_triage \
-  --policy=policy/github.json
+node src/cli.ts lab run --scenario=tests/scenarios/github_pr_view.json \
+  --out=traces/view --replay=tests/fixtures/github/github_pr_triage \
+  --policy=tests/policy/github.json
 ```
 
 Saída: exit `0`, `steps=1` (K=1), integridade verde com os 5 asserts,
@@ -84,8 +84,8 @@ Saída: exit `0`, `steps=1` (K=1), integridade verde com os 5 asserts,
   join `1:1` mescla o objeto retornado pela perna em cada item raiz; `1:N`
   achata o array retornado, repetindo os campos do item raiz em ordem
   determinística (campos da perna vencem em colisão de chave).
-- **Nome do cenário de gate:** `scenarios/github_pr_view.json`; a view em
-  `policy/github.json` é `github_pr_triage`, exposta como
+- **Nome do cenário de gate:** `tests/scenarios/github_pr_view.json`; a view em
+  `tests/policy/github.json` é `github_pr_triage`, exposta como
   `view_github_pr_triage`.
 - **Validação:** colisões entre views e com `expand_handle` são rejeitadas no
   load da policy; colisão com tool upstream, tool inexistente ou tool sem
@@ -93,7 +93,7 @@ Saída: exit `0`, `steps=1` (K=1), integridade verde com os 5 asserts,
   `tools/list`. Em qualquer erro de policy o sidecar faz fail-open local com
   aviso no stderr, sem alterar o tráfego; a view não é exposta nem executada.
 - **Poda, handle e miss:** o resultado unido é podado pelas regras cujo
-  `tool` é `view_<name>` (declaradas em `policy/github.json`); o handle guarda
+  `tool` é `view_<name>` (declaradas em `tests/policy/github.json`); o handle guarda
   o payload unido original e o aviso cita caminhos reais. O handle pertence à
   view, então um miss de `expand_handle` recalibra exatamente
   `(view_<name>, path)` no próximo salvamento, sem propagar para as tools
@@ -133,6 +133,6 @@ Saída: exit `0`, `steps=1` (K=1), integridade verde com os 5 asserts,
   virar erro JSON-RPC explícito, nunca silêncio.
 - Upstream que não anota `readOnlyHint` bloqueia views: a regra de leitura é erro
   de política, não exceção implícita.
-- A View Tool declarada em `policy/github.json` aparece no catálogo de todos os
+- A View Tool declarada em `tests/policy/github.json` aparece no catálogo de todos os
   cenários que usam essa política (`+51` tokens em `tokens_tools`); é o custo de
   manter o catálogo estável desde a primeira conexão.

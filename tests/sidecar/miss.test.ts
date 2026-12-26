@@ -9,9 +9,9 @@ import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const cli = join(root, "src/cli.ts");
-const githubFixtures = join(root, "fixtures/github/github_pr_triage");
-const githubPolicy = join(root, "policy/github.json");
-const selftestFixtures = join(root, "fixtures/_selftest");
+const githubFixtures = join(root, "tests/fixtures/github/github_pr_triage");
+const githubPolicy = join(root, "tests/policy/github.json");
+const selftestFixtures = join(root, "tests/fixtures/_selftest");
 const defaultPolicyName = "mcp-telemetry-replay.json";
 const LIST_PR_ARGS = { owner: "vercel", repo: "next.js", state: "open", perPage: 3 };
 

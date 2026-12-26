@@ -17,13 +17,13 @@ import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
-import { updateGain } from "./gain.ts";
+import { updateGain } from "../../src/sidecar/gain.ts";
 
-const cli = fileURLToPath(new URL("../cli.ts", import.meta.url));
+const cli = fileURLToPath(new URL("../../src/cli.ts", import.meta.url));
 const root = fileURLToPath(new URL("../../", import.meta.url));
-const githubFixtures = join(root, "fixtures/github/github_pr_triage");
-const githubPolicy = join(root, "policy/github.json");
-const selftestFixtures = join(root, "fixtures/_selftest");
+const githubFixtures = join(root, "tests/fixtures/github/github_pr_triage");
+const githubPolicy = join(root, "tests/policy/github.json");
+const selftestFixtures = join(root, "tests/fixtures/_selftest");
 const LIST_PR_ARGS = { owner: "vercel", repo: "next.js", state: "open", perPage: 3 };
 const COUNTER_KEYS = [
   "calls",
@@ -366,7 +366,7 @@ test("passthrough, --no-learn and lab runs never alter gain.json", async (t) => 
       cli,
       "lab",
       "run",
-      "--scenario=scenarios/github_pr_triage.json",
+      "--scenario=tests/scenarios/github_pr_triage.json",
       `--out=${join(outDir, "base")}`,
       `--replay=${githubFixtures}`,
     ],
@@ -378,7 +378,7 @@ test("passthrough, --no-learn and lab runs never alter gain.json", async (t) => 
       cli,
       "lab",
       "run",
-      "--scenario=scenarios/github_pr_triage.json",
+      "--scenario=tests/scenarios/github_pr_triage.json",
       `--out=${join(outDir, "shaped")}`,
       `--replay=${githubFixtures}`,
       `--policy=${githubPolicy}`,
@@ -430,7 +430,7 @@ test("recordGainSession merges concurrent sessions under lock and keeps writes a
   const dir = tempDir("mcp-cleaner-gain-concurrent-");
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const file = join(dir, "gain.json");
-  const gainModule = new URL("./gain.ts", import.meta.url).href;
+  const gainModule = new URL("../../src/sidecar/gain.ts", import.meta.url).href;
   const rounds = 20;
   const child = `
     import { recordGainSession } from ${JSON.stringify(gainModule)};

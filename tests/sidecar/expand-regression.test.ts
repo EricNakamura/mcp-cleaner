@@ -9,7 +9,7 @@ import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const cli = join(root, "src/cli.ts");
-const fixtures = join(root, "fixtures/_selftest");
+const fixtures = join(root, "tests/fixtures/_selftest");
 const policyName = "mcp-telemetry-replay.json";
 
 type ToolResult = { content?: Array<{ type?: string; text?: string }> };

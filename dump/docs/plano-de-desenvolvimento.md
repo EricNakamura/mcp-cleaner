@@ -3,7 +3,7 @@
 `mcp-cleaner` é um sidecar MCP que tira do fio o que o agente não usa, sem perder
 valor que ele usa no passo seguinte. Este documento é o índice do plano: fontes
 de verdade, estado, fases e regras. O detalhe de cada fase restante está em
-`docs/fases/`.
+`dump/docs/fases/`.
 
 ## Fontes de verdade
 
@@ -11,9 +11,9 @@ de verdade, estado, fases e regras. O detalhe de cada fase restante está em
 |---|---|---|
 | `README.md` | promessa ao usuário: uso, limites, prova | sim |
 | `AGENTS.md` | spec técnica: invariantes, métricas, medições, milestones | sim |
-| `IDEA.md` | tese original | histórico, não normativo |
+| [`dump/IDEA.md`](../IDEA.md) | tese original | histórico, não normativo |
 | `GLOSSARY.md` | vocabulário canônico | nomes, não escopo |
-| `docs/` | este plano, docs de fase e estudos | sim para o quê e quando |
+| `dump/docs/` | este plano, docs de fase e estudos | sim para o quê e quando |
 
 Em conflito, valem `README.md` + `AGENTS.md`. O plano só propõe o que fecha a
 lacuna entre os dois: não promete capacidade que o README não pode oferecer nem
@@ -33,7 +33,7 @@ como registro.
 
 | Fase | Status | Milestone | Entrega | Gate | Doc |
 |---|---|---|---|---|---|
-| M0–M2b | ✅ concluído | M0–M2b | fio, raio-X, shaper, handles | ver `AGENTS.md` | [`AGENTS.md`](../AGENTS.md#ordem) |
+| M0–M2b | ✅ concluído | M0–M2b | fio, raio-X, shaper, handles | ver `AGENTS.md` | [`AGENTS.md`](../../AGENTS.md#ordem) |
 | Fase 1 — Views | ✅ concluído | M3 | View Tool declarada executa fan-out + join em 1 chamada | K 4→1, integridade verde, `tokens_snowball` 12.608 ≤ 35.049, determinismo verde | [01-views.md](fases/01-views.md) |
 | Fase 2 — Lacunas de produto | ✅ concluído | pendências do M2b e dos Limites | ícone opcional, recalibração de miss, OAuth com cliente pré-registrado | um gate por item + suíte verde | [02-lacunas-de-produto.md](fases/02-lacunas-de-produto.md) |
 | Fase 3 — LLM real | ✅ concluído | M4 | harness repo-only `lab llm` (OpenCode CLI + OpenRouter; API direta como alternativa), baseline vs shaper/View, tokens/custo reais, relatório A/B determinístico e testes com fake `opencode`/mock HTTP | A/B real: `shaper` −38,66% tokens/−18,00% custo; `view` −34,29%/−41,44%; 3/3 sucesso/integridade; 0 alucinações; n8n validou (`verdict: aprovado`) | [03-llm-real.md](fases/03-llm-real.md) |

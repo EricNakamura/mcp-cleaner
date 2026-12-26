@@ -60,7 +60,7 @@ configurar nada além do que já fez.
 
 - sessão shaper controlada com as fixtures do `github_pr_triage` em `HOME`
   temporário → `mcp-cleaner gain --json` devolve `tokens_before` = 230.860,
-  `tokens_after` = 35.453 com `policy/github.json` (que contém a View Tool; sem
+  `tokens_after` = 35.453 com `tests/policy/github.json` (que contém a View Tool; sem
   a view, 35.249), corte de 84,64% (84,73% sem a view), K = 4, sessões = 1;
   saída humana contém "estimativa";
 - `--server` filtra o servidor certo; servidor desconhecido/sem dados mostra o
@@ -77,7 +77,7 @@ configurar nada além do que já fez.
 
 O gate original citava `tokens_after = 35.049` (84,8%), medido em traces
 anteriores à Fase 1 e a ajustes posteriores de catálogo. O baseline medido hoje
-com a mesma política `policy/github.json`:
+com a mesma política `tests/policy/github.json`:
 
 - sem a View Tool declarada em `policy.views`: `tokens_tools = 7.073`,
   `tokens_snowball = 35.249` (84,73%);
@@ -86,7 +86,7 @@ com a mesma política `policy/github.json`:
   e corte de 84,64%.
 
 O gain usa exatamente a mesma fórmula do lab, então acompanha o baseline real
-da política usada: 35.453 com `policy/github.json` atual (ou 35.249 se a
+da política usada: 35.453 com `tests/policy/github.json` atual (ou 35.249 se a
 política semeada não tiver `views`), sempre com `tokens_before = 230.860`.
 
 

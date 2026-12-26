@@ -11,8 +11,8 @@ import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const cli = join(root, "src/cli.ts");
-const githubFixtures = join(root, "fixtures/github/github_pr_triage");
-const githubPolicy = join(root, "policy/github.json");
+const githubFixtures = join(root, "tests/fixtures/github/github_pr_triage");
+const githubPolicy = join(root, "tests/policy/github.json");
 const run = promisify(execFile);
 
 async function listTools(fixtures: string, extraArgs: string[]) {
@@ -135,7 +135,7 @@ test("lab run --keep-icons keeps integrity green and default tokens stay unchang
           cli,
           "lab",
           "run",
-          "--scenario=scenarios/github_pr_triage.json",
+          "--scenario=tests/scenarios/github_pr_triage.json",
           `--replay=${githubFixtures}`,
           `--policy=${githubPolicy}`,
           ...args,

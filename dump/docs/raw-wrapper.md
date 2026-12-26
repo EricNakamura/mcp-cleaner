@@ -31,17 +31,17 @@ introduziria código nosso no meio da medição).
 
 ```
 .bin/raw/node_modules/.bin/openapi-mcp-server --transport stdio \
-  --openapi-spec specs/github-mini.yaml --disable-abbreviation
+  --openapi-spec dump/specs/github-mini.yaml --disable-abbreviation
 ```
 
 O alvo vem do ambiente:
 
 | `API_BASE_URL` | efeito |
 |---|---|
-| `http://127.0.0.1:8787` | mock offline (`scripts/mock-github-rest.ts`) |
-| `https://api.github.com` | GitHub real (`scripts/record-raw.sh`) |
+| `http://127.0.0.1:8787` | mock offline (`dump/scripts/mock-github-rest.ts`) |
+| `https://api.github.com` | GitHub real (`dump/scripts/record-raw.sh`) |
 
-Tools geradas a partir de `specs/github-mini.yaml`:
+Tools geradas a partir de `dump/specs/github-mini.yaml`:
 
 | tool | rota |
 |---|---|
@@ -52,11 +52,11 @@ Tools geradas a partir de `specs/github-mini.yaml`:
 ## Offline (mock)
 
 ```bash
-./scripts/fetch-upstream-2.sh
-node --experimental-strip-types scripts/mock-github-rest.ts --port=8787 &
+./dump/scripts/fetch-upstream-2.sh
+node --experimental-strip-types dump/scripts/mock-github-rest.ts --port=8787 &
 API_BASE_URL=http://127.0.0.1:8787 pnpm lab run \
-  --scenario=scenarios/raw_github_pr_triage.json --out=traces/raw-triage \
-  --upstream=".bin/raw/node_modules/.bin/openapi-mcp-server --transport stdio --openapi-spec specs/github-mini.yaml --disable-abbreviation"
+  --scenario=tests/scenarios/raw_github_pr_triage.json --out=traces/raw-triage \
+  --upstream=".bin/raw/node_modules/.bin/openapi-mcp-server --transport stdio --openapi-spec dump/specs/github-mini.yaml --disable-abbreviation"
 ```
 
 O mock serve **fixtures de forma, não de medição**: os campos e o aninhamento
@@ -66,10 +66,10 @@ HTTP → `CallToolResult`), não a economia. Payload do mock não entra em tabel
 ## Online (real)
 
 ```bash
-./scripts/record-raw.sh    # precisa de GITHUB_TOKEN no .env e de DNS
+./dump/scripts/record-raw.sh    # precisa de GITHUB_TOKEN no .env e de DNS
 ```
 
-Grava `fixtures/raw_github/raw_github_pr_{triage,deep}/`. Depois disso o lab
+Grava `tests/fixtures/raw_github/raw_github_pr_{triage,deep}/`. Depois disso o lab
 roda em replay, como o alvo curado.
 
 ## O que falsificaria a hipótese

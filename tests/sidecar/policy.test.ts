@@ -5,14 +5,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { promisify } from "node:util";
-import type { SessionDigest } from "../lineage/digest.ts";
-import { applySession } from "./learn.ts";
-import { createLockOwner, releaseFileLock, tryAcquireFileLock } from "./file-lock.ts";
-import { emptyPolicy, loadPolicy, savePolicy, updatePolicy } from "./policy.ts";
+import type { SessionDigest } from "../../src/lineage/digest.ts";
+import { applySession } from "../../src/sidecar/learn.ts";
+import { createLockOwner, releaseFileLock, tryAcquireFileLock } from "../../src/sidecar/file-lock.ts";
+import { emptyPolicy, loadPolicy, savePolicy, updatePolicy } from "../../src/sidecar/policy.ts";
 
 const execFileAsync = promisify(execFile);
-const policyModule = new URL("./policy.ts", import.meta.url).href;
-const learnModule = new URL("./learn.ts", import.meta.url).href;
+const policyModule = new URL("../../src/sidecar/policy.ts", import.meta.url).href;
+const learnModule = new URL("../../src/sidecar/learn.ts", import.meta.url).href;
 
 function tempDir(prefix: string): string {
   return mkdtempSync(join(tmpdir(), prefix));

@@ -13,7 +13,7 @@ import {
   serversOf,
   sidecarCommand,
   wrapServerInFile,
-} from "./setup.ts";
+} from "../src/setup.ts";
 
 test("npx-cached runs relaunch the pinned package", () => {
   const argv = sidecarCommand({

@@ -9,8 +9,8 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const cli = join(root, "src/cli.ts");
-const scenario = join(root, "fixtures/_selftest/scenario.json");
-const fixtures = join(root, "fixtures/_selftest");
+const scenario = join(root, "tests/fixtures/_selftest/scenario.json");
+const fixtures = join(root, "tests/fixtures/_selftest");
 
 type Run = { calls: string; report: string; spans: string };
 
@@ -107,9 +107,9 @@ test("spans come from a fixed counter, not the clock", () => {
 
 test("two shaper runs of the view scenario are byte-identical with one round-trip", () => {
   const base = mkdtempSync(join(tmpdir(), "mcp-telemetry-view-det-"));
-  const viewScenario = join(root, "scenarios/github_pr_view.json");
-  const viewFixtures = join(root, "fixtures/github/github_pr_triage");
-  const policy = join(root, "policy/github.json");
+  const viewScenario = join(root, "tests/scenarios/github_pr_view.json");
+  const viewFixtures = join(root, "tests/fixtures/github/github_pr_triage");
+  const policy = join(root, "tests/policy/github.json");
   const first = runAt(viewScenario, viewFixtures, join(base, "a"), [`--policy=${policy}`]);
   const second = runAt(viewScenario, viewFixtures, join(base, "b"), [`--policy=${policy}`]);
 

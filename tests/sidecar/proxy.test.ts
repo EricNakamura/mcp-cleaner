@@ -51,7 +51,7 @@ test("passthrough forwards bytes verbatim and the tap proves it", async () => {
 });
 
 test("passthrough proxies a real MCP handshake", async () => {
-  const fixtures = join(root, "fixtures/_selftest");
+  const fixtures = join(root, "tests/fixtures/_selftest");
   const transport = new StdioClientTransport({
     command: process.execPath,
     args: [
@@ -78,7 +78,7 @@ test("passthrough proxies a real MCP handshake", async () => {
   await client.close();
 });
 
-const fixtures = join(root, "fixtures/_selftest");
+const fixtures = join(root, "tests/fixtures/_selftest");
 const defaultPolicyName = "mcp-telemetry-replay.json";
 
 function writePolicy(file: string): string {

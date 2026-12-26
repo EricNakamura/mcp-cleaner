@@ -6,7 +6,7 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
-import { loadPolicy } from "./policy.ts";
+import { loadPolicy } from "../../src/sidecar/policy.ts";
 import {
   buildCatalogue,
   executeView,
@@ -14,13 +14,13 @@ import {
   parseViews,
   validateViewsAgainstCatalog,
   viewToolName,
-} from "./views.ts";
-import type { View } from "./views.ts";
+} from "../../src/sidecar/views.ts";
+import type { View } from "../../src/sidecar/views.ts";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const cli = join(root, "src/cli.ts");
-const githubFixtures = join(root, "fixtures/github/github_pr_triage");
-const githubPolicy = join(root, "policy/github.json");
+const githubFixtures = join(root, "tests/fixtures/github/github_pr_triage");
+const githubPolicy = join(root, "tests/policy/github.json");
 
 const wrap = (value: unknown) => ({ content: [{ type: "text", text: JSON.stringify(value) }] });
 

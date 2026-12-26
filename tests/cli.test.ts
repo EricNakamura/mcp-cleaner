@@ -7,7 +7,7 @@ import { promisify } from "node:util";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
-const cli = fileURLToPath(new URL("./cli.ts", import.meta.url));
+const cli = fileURLToPath(new URL("../src/cli.ts", import.meta.url));
 const run = promisify(execFile);
 
 test("wrap prints a paste-ready entry with absolute paths", async () => {

@@ -335,4 +335,4 @@ válido; pode ser revogado depois com `admin.ts revoke-all` se necessário.
 - Provisionar no Dokploy o serviço/volume/domínio/TLS e executar o smoke de
   produção acima (incluindo verificação de logs do proxy sem IP/token/body).
 - Só depois disso mudar o status da fase para `concluído` e atualizar
-  `README.md`, `AGENTS.md` e `docs/plano-de-desenvolvimento.md`.
+  `README.md`, `AGENTS.md` e `dump/docs/plano-de-desenvolvimento.md`.

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { canonicalMatchPath, keepToolPath, pathsOverlap } from "./overlap.ts";
+import { canonicalMatchPath, keepToolPath, pathsOverlap } from "../../src/sidecar/overlap.ts";
 
 test("pathsOverlap matches equal normalized paths", () => {
   assert.equal(pathsOverlap("$[*].body", "$[0].body"), true);

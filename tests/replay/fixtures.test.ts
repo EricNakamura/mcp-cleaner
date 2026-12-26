@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { findResult, fixtureKey, loadFixtures } from "./server.ts";
+import { findResult, fixtureKey, loadFixtures } from "../../src/replay/server.ts";
 
-const fixtures = loadFixtures(fileURLToPath(new URL("../../fixtures/_selftest/", import.meta.url)));
+const fixtures = loadFixtures(fileURLToPath(new URL("../../tests/fixtures/_selftest/", import.meta.url)));
 
 test("exact (tool, canonical arguments) hits", () => {
   const result = findResult(fixtures, "get_pr", { pullNumber: 1 });

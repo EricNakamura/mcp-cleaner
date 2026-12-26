@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { HandleStore, expand, omissionNotice } from "./handles.ts";
+import { HandleStore, expand, omissionNotice } from "../../src/sidecar/handles.ts";
 
 test("derives a stable id from the payload, not from a counter", () => {
   const store = new HandleStore(1024, 60_000);

@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import type { SessionDigest } from "../lineage/digest.ts";
-import { applySession } from "./learn.ts";
-import { loadPolicy } from "./policy.ts";
-import type { Policy } from "./shaper.ts";
+import type { SessionDigest } from "../../src/lineage/digest.ts";
+import { applySession } from "../../src/sidecar/learn.ts";
+import { loadPolicy } from "../../src/sidecar/policy.ts";
+import type { Policy } from "../../src/sidecar/shaper.ts";
 
 const policy = (keep: unknown[]): Policy => ({
   version: 2,
@@ -373,7 +373,7 @@ test("a keep child blocks an existing ancestor rule and prevents a new ancestor 
 });
 
 test("github policy expectations survive an empty session", () => {
-  const github = loadPolicy(fileURLToPath(new URL("../../policy/github.json", import.meta.url)));
+  const github = loadPolicy(fileURLToPath(new URL("../../tests/policy/github.json", import.meta.url)));
   const before = github.prune.filter((rule) => rule.tool !== "tools/list");
   const result = applySession(github, { server: "github", calls: [], misses: [] });
 

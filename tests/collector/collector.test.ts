@@ -10,8 +10,8 @@ import {
   revokeAllTokens,
   startCollector,
   utcDay,
-} from "./collector.ts";
-import type { Collector, CollectorOptions } from "./collector.ts";
+} from "../../src/collector/collector.ts";
+import type { Collector, CollectorOptions } from "../../src/collector/collector.ts";
 
 const VALID_BATCH = {
   schema: 1,

@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { STATIC_RULES } from "./policy.ts";
-import { rulesFor, shapeResult, shapeToolsList } from "./shaper.ts";
-import type { Policy, PruneRule } from "./shaper.ts";
+import { STATIC_RULES } from "../../src/sidecar/policy.ts";
+import { rulesFor, shapeResult, shapeToolsList } from "../../src/sidecar/shaper.ts";
+import type { Policy, PruneRule } from "../../src/sidecar/shaper.ts";
 
 const rule = (path: string): PruneRule => ({ tool: "t", path, reason: "test" });
 

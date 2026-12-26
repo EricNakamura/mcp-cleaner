@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { createOAuthSession } from "./oauth.ts";
+import { createOAuthSession } from "../../src/sidecar/oauth.ts";
 
 function tempStorage(prefix: string): { storageFile: string; lockFile: string; serverUrl: string } {
   const dir = mkdtempSync(join(tmpdir(), prefix));

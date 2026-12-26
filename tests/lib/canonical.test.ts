@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { canonicalJSON } from "./canonical.ts";
+import { canonicalJSON } from "../../src/lib/canonical.ts";
 
 test("sorts keys recursively", () => {
   assert.equal(

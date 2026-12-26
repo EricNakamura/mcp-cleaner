@@ -4,7 +4,7 @@
 set -euo pipefail
 
 VERSION="2.4.1"
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 
 case "$(uname -s)-$(uname -m)" in
   Darwin-arm64)  ASSET="Darwin_arm64";  SHA="1828c3ceeca346ef8c27646b05266bb1a66748660b0c145203d38a7599812f70" ;;

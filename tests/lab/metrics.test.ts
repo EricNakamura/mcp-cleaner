@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { countTokens, snowball } from "./metrics.ts";
+import { countTokens, snowball } from "../../src/lab/metrics.ts";
 
 test("snowball matches the hand-computed sum", () => {
   // K=2, tools=10, results [2,3] => (10+2) + (10+2+3) = 27

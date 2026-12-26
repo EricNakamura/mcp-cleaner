@@ -248,9 +248,9 @@ não chama o n8n MCP nos testes nem no harness offline.
   ```bash
   node src/cli.ts lab llm \
     --host=opencode \
-    --scenario=scenarios/github_pr_triage.json \
-    --replay=fixtures/github/github_pr_triage \
-    --policy=policy/github.json \
+    --scenario=tests/scenarios/github_pr_triage.json \
+    --replay=tests/fixtures/github/github_pr_triage \
+    --policy=tests/policy/github.json \
     --modes=baseline,shaper,view --runs=3 --out=traces/llm \
     [--model=openrouter/deepseek/deepseek-v4.1-flash-1214] \
     [--opencode-bin=opencode] [--budget-usd=...] [--latency]
@@ -268,8 +268,8 @@ não chama o n8n MCP nos testes nem no harness offline.
 ## Resultado real (2026-12-25)
 
 Com `node src/cli.ts lab llm --host=opencode --model=openrouter/deepseek/deepseek-v4.1-flash-1214
---scenario=scenarios/github_pr_triage.json --view-scenario=scenarios/github_pr_view.json
---replay=fixtures/github/github_pr_triage --policy=policy/github.json
+--scenario=tests/scenarios/github_pr_triage.json --view-scenario=tests/scenarios/github_pr_view.json
+--replay=tests/fixtures/github/github_pr_triage --policy=tests/policy/github.json
 --modes=baseline,shaper,view --runs=3 --budget-usd=1 --out=traces/llm-ab --latency`
 (total gasto ~US$ 0,0308; artefatos em `traces/llm-ab/`, gitignored):
 

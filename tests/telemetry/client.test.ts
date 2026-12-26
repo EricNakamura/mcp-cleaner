@@ -11,11 +11,11 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
-import { runScenario } from "../lab/runner.ts";
-import { loadScenario } from "../lab/scenario.ts";
-import { buildReport, writeReport } from "../lab/report.ts";
-import { writeTrace } from "../lab/trace.ts";
-import { packageVersion } from "../setup.ts";
+import { runScenario } from "../../src/lab/runner.ts";
+import { loadScenario } from "../../src/lab/scenario.ts";
+import { buildReport, writeReport } from "../../src/lab/report.ts";
+import { writeTrace } from "../../src/lab/trace.ts";
+import { packageVersion } from "../../src/setup.ts";
 import {
   askTelemetryConsent,
   flushTelemetryBatch,
@@ -25,15 +25,15 @@ import {
   storeTelemetryToken,
   telemetryStatus,
   writeTelemetryConfig,
-} from "./client.ts";
-import { TELEMETRY_BATCH_KEYS } from "./schema.ts";
-import type { TelemetryBatch } from "./schema.ts";
+} from "../../src/telemetry/client.ts";
+import { TELEMETRY_BATCH_KEYS } from "../../src/telemetry/schema.ts";
+import type { TelemetryBatch } from "../../src/telemetry/schema.ts";
 
-const cli = fileURLToPath(new URL("../cli.ts", import.meta.url));
+const cli = fileURLToPath(new URL("../../src/cli.ts", import.meta.url));
 const root = fileURLToPath(new URL("../../", import.meta.url));
-const githubFixtures = join(root, "fixtures/github/github_pr_triage");
-const githubPolicy = join(root, "policy/github.json");
-const selftestFixtures = join(root, "fixtures/_selftest");
+const githubFixtures = join(root, "tests/fixtures/github/github_pr_triage");
+const githubPolicy = join(root, "tests/policy/github.json");
+const selftestFixtures = join(root, "tests/fixtures/_selftest");
 const LIST_PR_ARGS = { owner: "vercel", repo: "next.js", state: "open", perPage: 3 };
 const MOCK_TOKEN = Buffer.alloc(32, 7).toString("base64url");
 
@@ -372,7 +372,7 @@ test("install/new flags record consent without prompts in non-TTY and conflict i
   assert.match(conflict.stderr, /escolha --telemetry ou --no-telemetry/);
 });
 
-const commandsModule = new URL("../commands.ts", import.meta.url).href;
+const commandsModule = new URL("../../src/commands.ts", import.meta.url).href;
 
 function runFakeTty(
   moduleName: "install" | "createNew",
@@ -686,7 +686,7 @@ test("lab, replay and sidecar --no-telemetry send zero requests even with consen
   };
   execFileSync(
     process.execPath,
-    [cli, "lab", "run", "--scenario=scenarios/github_pr_triage.json", `--out=${join(outDir, "base")}`, `--replay=${githubFixtures}`],
+    [cli, "lab", "run", "--scenario=tests/scenarios/github_pr_triage.json", `--out=${join(outDir, "base")}`, `--replay=${githubFixtures}`],
     { cwd: root, env, encoding: "utf8" },
   );
   execFileSync(
@@ -695,7 +695,7 @@ test("lab, replay and sidecar --no-telemetry send zero requests even with consen
       cli,
       "lab",
       "run",
-      "--scenario=scenarios/github_pr_triage.json",
+      "--scenario=tests/scenarios/github_pr_triage.json",
       `--out=${join(outDir, "shaped")}`,
       `--replay=${githubFixtures}`,
       `--policy=${githubPolicy}`,
@@ -727,7 +727,7 @@ test("hanging collector does not block or alter scenario report/spans and sideca
       cli,
       "lab",
       "run",
-      "--scenario=scenarios/github_pr_triage.json",
+      "--scenario=tests/scenarios/github_pr_triage.json",
       `--out=${baseOut}`,
       `--replay=${githubFixtures}`,
       `--policy=${githubPolicy}`,
@@ -735,7 +735,7 @@ test("hanging collector does not block or alter scenario report/spans and sideca
     { cwd: root, env: { ...process.env, HOME: baselineHome }, encoding: "utf8" },
   );
 
-  const scenario = loadScenario(join(root, "scenarios/github_pr_triage.json"));
+  const scenario = loadScenario(join(root, "tests/scenarios/github_pr_triage.json"));
   const previous = {
     HOME: process.env.HOME,
     url: process.env.MCP_CLEANER_TELEMETRY_URL,

@@ -7,13 +7,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { groundTruth, verifyAnswer } from "./llm.ts";
+import { groundTruth, verifyAnswer } from "../../src/lab/llm.ts";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const cli = join(root, "src/cli.ts");
-const scenario = join(root, "scenarios/github_pr_triage.json");
-const fixtures = join(root, "fixtures/github/github_pr_triage");
-const policy = join(root, "policy/github.json");
+const scenario = join(root, "tests/scenarios/github_pr_triage.json");
+const fixtures = join(root, "tests/fixtures/github/github_pr_triage");
+const policy = join(root, "tests/policy/github.json");
 
 type MockMessage = { role: string; content: string };
 type MockBody = { model: string; messages: MockMessage[] };
