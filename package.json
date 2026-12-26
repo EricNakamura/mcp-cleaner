@@ -1,6 +1,6 @@
 {
   "name": "mcp-cleaner",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "description": "MCP proxy that trims unused tool metadata and payloads, learning a policy from session traces.",
   "license": "MIT",
   "type": "module",
@@ -24,6 +24,7 @@
     "prepublishOnly": "pnpm build && pnpm typecheck && pnpm test"
   },
   "devDependencies": {
+    "@changesets/cli": "^3.2.0",
     "@modelcontextprotocol/sdk": "1.32.2",
     "@types/node": "26.6.12",
     "gpt-tokenizer": "4.1.2",
