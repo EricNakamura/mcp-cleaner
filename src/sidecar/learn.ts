@@ -41,6 +41,10 @@ export function applySession(policy: Policy, session: SessionDigest, minSessions
   const later = laterArgKeys(session.calls);
   const hot = new Map<string, { tool: string; path: string; reason: string }>();
   const allEmpty = new Map<string, boolean>();
+  // `sessions` counts sessions, not calls: a view fan-out can hit the same
+  // (tool, path) several times in one session without earning extra credit.
+  const counted = new Set<string>();
+  const hotThisSession = new Set<string>();
 
   session.calls.forEach((call, index) => {
     for (const path of call.paths) {
@@ -52,9 +56,11 @@ export function applySession(policy: Policy, session: SessionDigest, minSessions
       allEmpty.set(id, previousEmpty === undefined ? empty : previousEmpty && empty);
       if (path.values.some((value) => (later[index] ?? new Set<string>()).has(value))) {
         entry.sessions = 0;
+        hotThisSession.add(id);
         hot.set(id, { tool: call.tool, path: path.path, reason: "hot_arg" });
-      } else {
+      } else if (!hotThisSession.has(id) && !counted.has(id)) {
         entry.sessions += 1;
+        counted.add(id);
       }
       evidence.set(id, entry);
     }

@@ -229,6 +229,72 @@ const onePathSession = (path: string, bytes: number): SessionDigest => ({
   misses: [],
 });
 
+test("counts a path once per session even when it repeats across calls", () => {
+  const repeated: SessionDigest = {
+    server: "srv",
+    calls: [1, 2, 3].map(() => ({
+      tool: "get",
+      argKeys: [],
+      paths: [{ path: "$.body", bytes: 400, count: 1, nulls: 0, empties: 0, values: ["v"] }],
+    })),
+    misses: [],
+  };
+
+  const first = applySession(policy([]), repeated);
+  assert.equal(first.evidence?.find((entry) => entry.tool === "get" && entry.path === "$.body")?.sessions, 1);
+  assert.equal(first.prune.some((rule) => rule.tool === "get" && rule.path === "$.body"), false);
+
+  const second = applySession(first, repeated);
+  assert.equal(second.evidence?.find((entry) => entry.tool === "get" && entry.path === "$.body")?.sessions, 2);
+  assert.deepEqual(
+    second.prune.find((rule) => rule.tool === "get" && rule.path === "$.body"),
+    { tool: "get", path: "$.body", reason: "never_read", bytes: 400 },
+  );
+});
+
+test("a hot occurrence in any call keeps the path and resets its session count", () => {
+  for (const [firstValues, secondValues] of [
+    [["v"], ["value:body"]],
+    [["value:body"], ["v"]],
+  ] as const) {
+    const result = applySession(
+      {
+        ...policy([]),
+        evidence: [{ tool: "get", path: "$.body", sessions: 1, misses: 0, bytes: 400 }],
+      },
+      {
+        server: "srv",
+        calls: [
+          {
+            tool: "get",
+            argKeys: [],
+            paths: [{ path: "$.body", bytes: 400, count: 1, nulls: 0, empties: 0, values: [...firstValues] }],
+          },
+          {
+            tool: "get",
+            argKeys: [],
+            paths: [{ path: "$.body", bytes: 400, count: 1, nulls: 0, empties: 0, values: [...secondValues] }],
+          },
+          { tool: "use", argKeys: ["value:body"], paths: [] },
+        ],
+        misses: [],
+      },
+    );
+
+    assert.equal(result.evidence?.find((entry) => entry.tool === "get" && entry.path === "$.body")?.sessions, 0);
+    assert.equal(
+      result.keep.some(
+        (entry) =>
+          (entry as { tool?: string; path?: string; reason?: string }).tool === "get" &&
+          (entry as { path?: string }).path === "$.body" &&
+          (entry as { reason?: string }).reason === "hot_arg",
+      ),
+      true,
+    );
+    assert.equal(result.prune.some((rule) => rule.tool === "get" && rule.path === "$.body"), false);
+  }
+});
+
 test("learned rules require at least 300 bytes of evidence", () => {
   const small = applySession(
     applySession(policy([]), onePathSession("$.small", 299)),
