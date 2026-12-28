@@ -420,6 +420,21 @@ test("view appears only in shaper, and passthrough never exposes or shapes it", 
   );
 });
 
+test("a view-only policy still exposes expand_handle", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "mcp-cleaner-view-expand-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const github = JSON.parse(readFileSync(githubPolicy, "utf8")) as { views: unknown[] };
+  const policy = join(dir, "policy.json");
+  writePolicy(policy, github.views, []);
+
+  await withReplaySidecar(githubFixtures, ["--mode=shaper", "--no-learn", `--policy=${policy}`], async (client) => {
+    const listed = await client.listTools();
+    const names = listed.tools.map((tool) => tool.name);
+    assert.ok(names.includes("view_github_pr_triage"));
+    assert.ok(names.includes("expand_handle"));
+  });
+});
+
 test("passthrough forwards a same-named tool upstream instead of executing a view", async (t) => {
   const dir = mkdtempSync(join(tmpdir(), "mcp-cleaner-view-passthrough-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));

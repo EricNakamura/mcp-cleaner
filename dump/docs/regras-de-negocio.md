@@ -160,14 +160,17 @@ silenciosa nem opt-out.
 
 ### 12. `expand_handle` no catálogo
 
-**Pergunta:** no modo shaper `expand_handle` aparece em `tools/list` desde a
-primeira conexão, mesmo sem regra de poda ativa (catálogo estável para quem
-cacheia); no passthrough não aparece e nunca é encaminhada ao upstream?
+**Pergunta:** no modo shaper `expand_handle` aparece em `tools/list` somente
+quando a política tem regra de poda de payload ativa (fora `tools/list`) ou
+View Tools declaradas; no passthrough não aparece e nunca é encaminhada ao
+upstream?
 
-**Recomendação:** sim, sempre no shaper, nunca no passthrough, nunca encaminhada.
+**Recomendação:** sim, condicional no shaper (evita tool morta no catálogo
+quando nada pode ser podado), nunca no passthrough, nunca encaminhada.
 
-**Resposta:** aceita — `expand_handle` aparece sempre no shaper, nunca no
-passthrough, e nunca é encaminhada ao upstream.
+**Resposta:** aceita — `expand_handle` aparece no shaper apenas quando há poda
+de payload ativa ou views, nunca no passthrough, e nunca é encaminhada ao
+upstream.
 
 ### 13. Escopo do `expand_handle`
 

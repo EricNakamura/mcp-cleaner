@@ -137,6 +137,12 @@ function createHttpTransport(
   return new StreamableHTTPClientTransport(new URL(url), { requestInit: { headers }, ...auth });
 }
 
+/** Avoid advertising a recovery tool when the policy cannot omit any payload field. */
+function shouldExposeExpandTool(policy: Policy): boolean {
+  if (policy.views.length > 0) return true;
+  return policy.prune.some((rule) => rule.tool !== "tools/list" && rulesFor(policy, rule.tool).length > 0);
+}
+
 function withExpandTool(result: { tools?: unknown[]; [key: string]: unknown }) {
   const tools = Array.isArray(result.tools) ? result.tools : [];
   if (tools.some((tool) => (tool as { name?: string }).name === EXPAND_TOOL.name)) return result;
@@ -773,7 +779,8 @@ export function runSidecar(options: {
       // shapeToolsList mutates the result tree, so measure the raw catalogue first.
       if (gain) setGainToolsRaw(gain, message.result);
       const shaped = shapeToolsList(message.result as { tools?: unknown[] }, rules);
-      const outgoing = withViewTools(withExpandTool(shaped.result), policy.views);
+      const withExpand = shouldExposeExpandTool(policy) ? withExpandTool(shaped.result) : shaped.result;
+      const outgoing = withViewTools(withExpand, policy.views);
       if (gain) setGainToolsShaped(gain, outgoing, shaped.removed);
       return writeDownstream({ ...message, result: outgoing });
     }
