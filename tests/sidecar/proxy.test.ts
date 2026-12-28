@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -232,4 +232,52 @@ test("without --policy, the default policy is still loaded and updated", async (
   };
   assert.deepEqual(learned.keep, [{ tool: "get_pr", path: "$.title", reason: "manual" }]);
   assert.ok(learned.evidence?.some((entry) => entry.tool === "get_pr" && entry.path === "$.number"));
+});
+
+test("shaper lists expand_handle only when the policy has active payload pruning or views", async (t) => {
+  const home = mkdtempSync(join(tmpdir(), "mcp-telemetry-expand-home-"));
+  const policyDir = mkdtempSync(join(tmpdir(), "mcp-telemetry-expand-policy-"));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  t.after(() => rmSync(policyDir, { recursive: true, force: true }));
+
+  const write = (name: string, policy: object) => {
+    const file = join(policyDir, name);
+    writeFileSync(file, `${JSON.stringify(policy)}\n`);
+    return file;
+  };
+  const listNames = async (policy: string) => {
+    let names: string[] = [];
+    await withReplayClient(home, ["--mode=shaper", "--no-learn", `--policy=${policy}`], async (client) => {
+      const listed = await client.listTools();
+      names = listed.tools.map((tool) => tool.name);
+    });
+    return names;
+  };
+
+  const staticOnly = write("static.json", {
+    version: 2,
+    server: "mcp-telemetry-replay",
+    prune: [],
+    keep: [],
+    views: [],
+  });
+  assert.deepEqual(await listNames(staticOnly), ["list_prs", "get_pr"]);
+
+  const blockedRule = write("blocked.json", {
+    version: 2,
+    server: "mcp-telemetry-replay",
+    prune: [{ tool: "get_pr", path: "$.state", reason: "never_read" }],
+    keep: [{ tool: "get_pr", path: "$.state", reason: "manual" }],
+    views: [],
+  });
+  assert.deepEqual(await listNames(blockedRule), ["list_prs", "get_pr"]);
+
+  const payloadRule = write("payload.json", {
+    version: 2,
+    server: "mcp-telemetry-replay",
+    prune: [{ tool: "get_pr", path: "$.state", reason: "never_read" }],
+    keep: [],
+    views: [],
+  });
+  assert.deepEqual(await listNames(payloadRule), ["list_prs", "get_pr", "expand_handle"]);
 });

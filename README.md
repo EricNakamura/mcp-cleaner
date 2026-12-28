@@ -65,7 +65,7 @@ mcp-cleaner new meu-remoto --url https://exemplo.com/mcp --oauth  # adiciona um 
   <img src="./dump/assets/readme/workflow.svg" width="100%" alt="Fluxo: app MCP troca com o servidor MCP através do mcp-cleaner; o sidecar poda catálogo e payload, guarda o corte num handle em memória e aprende a política com as sessões">
 </p>
 
-- **Shaper** (padrão) aplica a política, poda catálogo e payload, anexa um aviso de omissão + handle e expõe `expand_handle`. **Passthrough** nunca altera bytes.
+- **Shaper** (padrão) aplica a política, poda catálogo e payload, anexa um aviso de omissão + handle e expõe `expand_handle` quando há poda de payload ativa ou View Tools na política. **Passthrough** nunca altera bytes.
 - **Nada se perde:** `expand_handle` devolve qualquer caminho podado (um `path` ou um batch `paths`). Um miss de handle move para `keep` as regras de `prune` que se sobrepõem ao caminho pedido (igual, pai, filho ou raiz) na próxima gravação da política — sem mudar a resposta atual.
 - **Aprendizado local:** depois de 2 sessões limpas, campos nunca usados com pelo menos 300 bytes viram `prune` em `~/.mcp-cleaner/<servidor>.json`; caminhos vazios/nulos e containers com filhos não são aprendidos, e `keep` é sempre respeitado no shaping. `--policy <arquivo>` é somente leitura; `--no-learn` desliga aprendizado, gain e telemetria.
 - **View Tools:** declare em `policy.views` um fluxo read-only de fan-out + join (1:1 ou 1:N); ele aparece como `view_<nome>` e devolve um único resultado podado. Teto padrão de 20 chamadas por execução; qualquer erro vira erro explícito, nunca resultado parcial.
